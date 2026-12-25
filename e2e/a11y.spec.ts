@@ -36,7 +36,6 @@ test.describe('axe, WCAG 2.2 A and AA', () => {
     }
 
     test('the name of the search button contains its label', async ({ diana, page }) => {
-        test.fail(true, 'Its aria-label has a different text, which also hides the loading states.');
         await diana.mount(view('activity form').config);
         await expect(diana.searchButton).toBeVisible();
         const found = await violations(page, { only: ['label-content-name-mismatch'] });
