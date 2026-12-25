@@ -147,7 +147,6 @@ test.describe('origin', () => {
     });
 
     test('a locked origin stays locked after a search', async ({ diana, page }) => {
-        test.fail(true, 'The end of the loading state unlocks it.');
         await diana.mount({
             ...activityConfig, overrideUserStartLocation: 'Linz Hbf', overrideUserStartLocationType: 'station', disableUserStartLocationField: true,
         });

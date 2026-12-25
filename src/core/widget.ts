@@ -3569,7 +3569,7 @@ export default class DianaWidget {
             this.elements.searchBtn.disabled = isLoading || this.sessionExpired;
             this.elements.searchBtn.setAttribute('aria-busy', isLoading ? 'true' : 'false');
         }
-        if (this.elements.originInput) this.elements.originInput.disabled = isLoading || this.sessionExpired;
+        if (this.elements.originInput) this.elements.originInput.disabled = isLoading || this.sessionExpired || this.elements.originInput.classList.contains('disabled');
         this.journey?.setBusy(isLoading);
 
 
