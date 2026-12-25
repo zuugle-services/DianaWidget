@@ -2632,7 +2632,8 @@ export default class DianaWidget {
             const apiError = error as ApiError;
             if (apiError.isSessionExpired) return;
             console.error('Error fetching ticketshop link:', error);
-            this.showError(apiError.message || this.t('errors.api.internalError'), 'results', true);
+            const code = (apiError.body as {code?: string | number} | null | undefined)?.code;
+            this.showError(this.t(code ? getApiErrorTranslationKey(code) : 'errors.api.internalError'), 'results', true);
         } finally {
             spinner.remove();
             button.classList.remove('is-loading');

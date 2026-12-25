@@ -158,7 +158,6 @@ test('a place nobody knows is reported in the list', async ({ diana, page }) => 
 
 test.describe('failures on the results page', () => {
     test('a ticket link that cannot be made shows a readable message and keeps the trip', async ({ diana, page }) => {
-        test.fail(true, 'The technical message is shown as it is.');
         diana.expectConsoleErrors(/ticketshop link/, /Widget Error/, /Failed to load resource/);
         diana.mock('generate-ticketshop-link', () => ({ status: 500, body: { error: 'Failed to generate ticketshop URL.', code: '7005' } }));
         await diana.mount(activityConfig);
