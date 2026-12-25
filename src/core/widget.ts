@@ -1557,6 +1557,8 @@ export default class DianaWidget {
                 if (this.state.toConnections.length === 0) return;
             } else {
                 await this.fetchActivityData();
+                // No connections: renderConnectionResults() already chose the page and put the message there.
+                if (this.state.toConnections.length === 0 && this.state.fromConnections.length === 0) return;
             }
             this.navigateToResults();
             this.slideToRecommendedConnections();

@@ -69,7 +69,6 @@ for (const { mode, config, endpoint } of [
         });
 
         test('no connections returns to the form with a message', async ({ diana }) => {
-            test.fail(mode === 'activity', 'The guest is sent on to an empty results page, without a message.');
             diana.expectConsoleErrors(/Widget Error/);
             diana.mock(endpoint, () => ({ body: mode === 'journey' ? { connections: [] } : noConnectionsResponse(TODAY) }));
             await diana.mount(config);
