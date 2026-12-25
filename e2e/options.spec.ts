@@ -120,7 +120,6 @@ test.describe('dates', () => {
     });
 
     test('the day picked is the day searched and shown in a timezone west of Greenwich', async ({ diana, page }) => {
-        test.fail(true, 'The day before is searched.');
         diana.mock('connections', () => ({ body: connectionsResponse('2027-03-12') }));
         await diana.mount({ ...activityConfig, timezone: 'America/New_York' });
         await page.locator('.day-btn[data-date="2027-03-12"]').click();

@@ -1649,7 +1649,7 @@ export default class DianaWidget {
         const utcLatestEnd = convertLocalTimeToUTC(activityWindow.latestEndTime ?? '23:59', referenceDateForEndTimes, this.config.timezone);
 
         const params: Record<string, string | number | undefined> = {
-            date: formatDatetime(activityStartDate, this.config.timezone),
+            date: formatDatetime(activityStartDate),
             activity_start_location: this.config.activityStartLocation,
             activity_start_location_type: this.config.activityStartLocationType,
             activity_end_location: this.config.activityEndLocation,
@@ -2557,8 +2557,10 @@ export default class DianaWidget {
             const endLocationDisplay = this.config.activityEndLocationDisplayName || this.config.activityEndLocation;
 
             const endDateForDisplay = activityEndDate ?? activityStartDate;
-            const startDateTimeText = this.state.activityTimes.start ? `${formatLegDateForDisplay(activityStartDate.toISOString(), this.config.timezone, locale)} ${this.state.activityTimes.start}` : '--';
-            const endDateTimeText = this.state.activityTimes.end ? `${formatLegDateForDisplay(endDateForDisplay.toISOString(), this.config.timezone, locale)} ${this.state.activityTimes.end}` : '--';
+            // The chosen days are UTC midnights, not instants: in a timezone west of Greenwich they
+            // would turn into the day before.
+            const startDateTimeText = this.state.activityTimes.start ? `${formatLegDateForDisplay(activityStartDate.toISOString(), 'utc', locale)} ${this.state.activityTimes.start}` : '--';
+            const endDateTimeText = this.state.activityTimes.end ? `${formatLegDateForDisplay(endDateForDisplay.toISOString(), 'utc', locale)} ${this.state.activityTimes.end}` : '--';
 
             // An activity with no configured name renders no title row at all, rather than an
             // empty one that would leave a gap above the duration lines.
@@ -2826,8 +2828,8 @@ export default class DianaWidget {
             origin_display_name: originValue,
             origin_lat: lat ? parseFloat(lat) : null,
             origin_lon: lon ? parseFloat(lon) : null,
-            date: formatDatetime(this.state.selectedDate, this.config.timezone), // yyyy-MM-dd
-            dateEnd: this.config.multiday && this.state.selectedEndDate ? formatDatetime(this.state.selectedEndDate, this.config.timezone) : null,
+            date: formatDatetime(this.state.selectedDate), // yyyy-MM-dd
+            dateEnd: this.config.multiday && this.state.selectedEndDate ? formatDatetime(this.state.selectedEndDate) : null,
             to_connection_start_time: this.state.selectedToConnection?.connection_start_timestamp ?? null,
             to_connection_end_time: this.state.selectedToConnection?.connection_end_timestamp ?? null,
             from_connection_start_time: this.state.selectedFromConnection?.connection_start_timestamp ?? null,
@@ -2849,7 +2851,7 @@ export default class DianaWidget {
             this.state.selectedToConnection?.connection_id ?? '-',
             this.state.selectedFromConnection?.connection_id ?? '-',
             this.elements.originInput?.value ?? '',
-            this.state.selectedDate ? formatDatetime(this.state.selectedDate, this.config.timezone) : '',
+            this.state.selectedDate ? formatDatetime(this.state.selectedDate) : '',
             String(this.state.useFlex),
         ].join('|');
     }
