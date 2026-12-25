@@ -23,7 +23,6 @@ for (const { mode, config, endpoint } of [
         ];
         for (const { name, reply, message } of cases) {
             test(`${name} shows a message and the form stays usable`, async ({ diana }) => {
-                test.fail(mode === 'activity' && name === 'a body without connections', 'The form stays silent: the error handler itself throws on this answer.');
                 diana.expectConsoleErrors(...SEARCH_ERRORS, /API response missing/);
                 diana.mock(endpoint, () => reply);
                 await diana.mount(config);
@@ -38,7 +37,6 @@ for (const { mode, config, endpoint } of [
         }
 
         test('malformed JSON shows a readable message', async ({ diana }) => {
-            test.fail(true, 'The parser message is shown as it is.');
             diana.expectConsoleErrors(...SEARCH_ERRORS);
             diana.mock(endpoint, () => ({ body: '{"connections": {' }));
             await diana.mount(config);

@@ -1582,6 +1582,9 @@ export default class DianaWidget {
                 } catch (_parseError) {
                     errorMessage = this.t('errors.api.unknown');
                 }
+            } else if (error instanceof SyntaxError) {
+                // The answer was not JSON; the parser's own message is nothing for a guest.
+                errorMessage = this.t('errors.api.invalidDataReceived');
             } else if (error.message) {
                 // Use the error message directly if it's not one of the known API error patterns
                 errorMessage = error.message || this.t('errors.api.unknown');
@@ -1733,6 +1736,7 @@ export default class DianaWidget {
             const apiError: ApiError = new Error(this.t('errors.api.invalidDataReceived'));
             apiError.response = {
                 json: async () => ({error: "Invalid connection data", code: "APP_INVALID_DATA"}),
+                clone() { return this; },
                 status: 500
             } as unknown as Response;
             throw apiError;
