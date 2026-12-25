@@ -528,6 +528,7 @@
      intrinsic width — so a long activity name widens the card instead of triggering the
      ellipsis on .activity-title. Same reason .share-origin-current sets it. */
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .activity-main-info {

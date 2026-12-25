@@ -68,7 +68,6 @@ test.describe('all languages at 320px', () => {
     test.use({ viewport: VIEWPORTS[0] });
     for (const language of ['EN', 'DE', 'FR', 'IT', 'ES', 'TH']) {
         test(`${language}: labels of the main buttons are not cut off`, async ({ diana, page }) => {
-            test.fail(language === 'IT' || language === 'TH', 'The depart / arrive switch cuts longer words off.');
             const cutOff = () => page.evaluate(() => {
                 const root = document.getElementById('dianaWidgetContainer')!.shadowRoot!;
                 return [...root.querySelectorAll<HTMLElement>('.btn-label, .journey-time-mode-btn, .calendar-btn, .ticket-button, .share-origin-change-btn')]
@@ -93,7 +92,6 @@ test.describe('all languages at 320px', () => {
 });
 
 test('a long name does not widen the widget', async ({ diana, page }) => {
-    test.fail(true, 'A long word makes the results scroll sideways.');
     await page.setViewportSize(VIEWPORTS[0]);
     const long = 'Donaudampfschifffahrtsgesellschaftskapitänswanderung-über-die-Hochalpenstraße with a very long subtitle';
     await diana.mount({ ...activityConfig, activityName: long, activityStartLocationDisplayName: long, activityEndLocationDisplayName: long });
