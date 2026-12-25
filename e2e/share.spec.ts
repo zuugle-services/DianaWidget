@@ -81,6 +81,14 @@ test.describe('opening a share link', () => {
         await expect(page.locator('#infoContainer')).toContainText('for a date in the past');
     });
 
+    test('a share without any connection says so on the results page', async ({ diana }) => {
+        diana.expectConsoleErrors(/Widget Error/);
+        diana.mock('connections', () => ({ body: noConnectionsResponse(TODAY) }));
+        await diana.mount(activityConfig, SHARED);
+        await expect(diana.resultsError).toHaveText(/no connections/);
+        await expect(diana.results).toBeVisible();
+    });
+
     test('allowShareView: false ignores the link', async ({ diana }) => {
         await diana.mount({ ...activityConfig, allowShareView: false }, SHARED);
         await expect(diana.form).toBeVisible();
