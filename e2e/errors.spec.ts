@@ -118,7 +118,6 @@ test('only one direction without connections keeps the other one', async ({ dian
 });
 
 test('the yearly quota is reported like the monthly one', async ({ diana }) => {
-    test.fail(true, 'Code 6002 has no text of its own.');
     diana.expectConsoleErrors(...SEARCH_ERRORS);
     diana.mock('connections', () => ({ status: 429, body: { error: 'Yearly quota exceeded', code: '6002' } }));
     await diana.mount(activityConfig);

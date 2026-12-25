@@ -65,6 +65,7 @@ export interface ApiErrorTranslations {
     reverseGeocodeParameterMissing: string;
     sharedLinkInvalid: string;
     monthlyQuotaExceeded: string;
+    yearlyQuotaExceeded: string;
     noConnectionsFound: string;
     invalidDataReceived: string;
     unknown: string;
