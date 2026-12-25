@@ -115,12 +115,9 @@ export class DianaPage {
         this.handlers[endpoint] = handler;
     }
 
-    /** Lets an endpoint fail like a lost connection. */
-    mockNetworkFailure(endpoint: Endpoint): void {
-        this.mock(endpoint, async (_request, _url, route) => {
-            await route.abort('connectionrefused');
-            return null;
-        });
+    /** The current answer of an endpoint, for a mock that only changes some of them. */
+    handlerOf(endpoint: Endpoint): Handler {
+        return this.handlers[endpoint];
     }
 
     /** Holds an endpoint's answers back until the returned function is called. */
