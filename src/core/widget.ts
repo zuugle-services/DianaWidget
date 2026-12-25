@@ -173,6 +173,8 @@ export default class DianaWidget {
     CACHE_KEY_USER_START_LOCATION: string;
     state: WidgetState;
     loadingTextTimeout1: ReturnType<typeof setTimeout> | null;
+    /** The API token is no longer accepted; only reloading the page helps. */
+    sessionExpired = false;
     loadingTextTimeout2: ReturnType<typeof setTimeout> | null;
     dateField: DateField | null;
     pageManager: PageManager | null;
@@ -1149,6 +1151,7 @@ export default class DianaWidget {
     }
 
     _handleSessionExpired(): void {
+        this.sessionExpired = true;
         // Disable UI elements to prevent further interaction
         const elementsToDisable = [
             this.elements.originInput,
@@ -1168,26 +1171,37 @@ export default class DianaWidget {
             }
         });
 
-        // Display a non-dismissible error message with a reload button
-        if (this.elements.formErrorContainer) {
-            const messageContainer = document.createElement('div');
-            messageContainer.className = 'session-expired-message';
+        // Shown on both pages: the session can expire on either, and the guest can still go back.
+        const containers = [this.elements.formErrorContainer, this.elements.resultsErrorContainer];
+        containers.forEach(container => {
+            if (!container) return;
+            container.replaceChildren(this._createSessionExpiredMessage());
+            container.style.display = 'block';
+            container.setAttribute('role', 'alert');
+        });
 
-            const messageText = document.createElement('span');
-            messageText.textContent = this.t('errors.sessionExpired');
-            messageContainer.appendChild(messageText);
-
-            const reloadButton = document.createElement('button');
-            reloadButton.textContent = this.t('reloadPage');
-            reloadButton.className = 'reload-button';
-            reloadButton.onclick = () => window.location.reload();
-            messageContainer.appendChild(reloadButton);
-
-            this.elements.formErrorContainer.innerHTML = ''; // Clear previous errors
-            this.elements.formErrorContainer.appendChild(messageContainer);
-            this.elements.formErrorContainer.style.display = 'block';
-            this.elements.formErrorContainer.setAttribute('role', 'alert');
+        // While a shared journey is still loading there are no pages yet, only the skeleton.
+        if (!containers.some(Boolean)) {
+            this._showFatalError(this.t('errors.shareLinkErrorTitle'), '<div class="session-expired-slot"></div>');
+            this.dianaWidgetRootContainer?.querySelector('.session-expired-slot')?.replaceChildren(this._createSessionExpiredMessage());
         }
+    }
+
+    _createSessionExpiredMessage(): HTMLElement {
+        const message = document.createElement('div');
+        message.className = 'session-expired-message';
+
+        const text = document.createElement('span');
+        text.textContent = this.t('errors.sessionExpired');
+        message.appendChild(text);
+
+        const reloadButton = document.createElement('button');
+        reloadButton.type = 'button';
+        reloadButton.textContent = this.t('reloadPage');
+        reloadButton.className = 'reload-button';
+        reloadButton.onclick = () => window.location.reload();
+        message.appendChild(reloadButton);
+        return message;
     }
 
     /**
@@ -3550,10 +3564,10 @@ export default class DianaWidget {
 
         this.state.loading = isLoading;
         if (this.elements.searchBtn) {
-            this.elements.searchBtn.disabled = isLoading;
+            this.elements.searchBtn.disabled = isLoading || this.sessionExpired;
             this.elements.searchBtn.setAttribute('aria-busy', isLoading ? 'true' : 'false');
         }
-        if (this.elements.originInput) this.elements.originInput.disabled = isLoading;
+        if (this.elements.originInput) this.elements.originInput.disabled = isLoading || this.sessionExpired;
         this.journey?.setBusy(isLoading);
 
 
@@ -3702,6 +3716,8 @@ export default class DianaWidget {
 
     showError(message: string | null, page = 'form', preserveContent = false, rawError: Response | null = null) {
         this.state.error = message;
+        // Nothing works until the page is reloaded, so that message stays.
+        if (this.sessionExpired) return;
         // The change-origin dialog overlays the pages, so it owns the message surface.
         if (this._isShareOriginDialogOpen()) this._setShareOriginStatus(message, true);
         const errorContainer = page === 'form' ? this.elements.formErrorContainer : this.elements.resultsErrorContainer;

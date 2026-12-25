@@ -168,7 +168,6 @@ test.describe('failures on the results page', () => {
     });
 
     test('a session that expires on the results page is visible there and after going back', async ({ diana, page }) => {
-        test.fail(true, 'The message is only written to the hidden form page and is gone after going back.');
         diana.expectConsoleErrors(/Failed to load resource/);
         diana.mock('generate-ticketshop-link', () => ({ status: 401, body: {} }));
         await diana.mount(activityConfig);
@@ -206,7 +205,6 @@ test.describe('share links that cannot be opened', () => {
     });
 
     test('an expired session while the share loads is reported', async ({ diana, page }) => {
-        test.fail(true, 'The skeleton stays for good.');
         diana.expectConsoleErrors(/Failed to load resource/);
         diana.mock('share', () => ({ status: 401, body: {} }));
         await diana.mount(activityConfig, { query: `?diana-share=${SHARE_ID}` });
@@ -215,7 +213,6 @@ test.describe('share links that cannot be opened', () => {
     });
 
     test('an expired session while the shared connections load is reported', async ({ diana }) => {
-        test.fail(true, 'The message is only written to the hidden form page.');
         diana.expectConsoleErrors(/Failed to load resource/);
         diana.mock('connections', () => ({ status: 401, body: {} }));
         await diana.mount(activityConfig, { query: `?diana-share=${SHARE_ID}` });
