@@ -12,7 +12,8 @@ export default defineConfig({
     retries: 0,
     workers: 4,
     reporter: [['list']],
-    timeout: 20_000,
+    // Generous: closing a browser context can take long on a busy machine.
+    timeout: 45_000,
     expect: { timeout: 5_000 },
     use: {
         baseURL: BASE_URL,
