@@ -79,8 +79,21 @@
 }
 
 /* Expanded state */
+/* The details repeat the header, so it is hidden - but only from view: it is the button that
+   closes them again and has to keep the keyboard focus. */
 .collapsible-container.expanded .collapsible-header {
-  display: none;
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.collapsible-container.expanded:has(> .collapsible-header:focus-visible) {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -2px;
 }
 
 .collapsible-container.expanded .collapsible-content {

@@ -101,7 +101,6 @@ test('the whole search works without a mouse', async ({ diana, page }) => {
 });
 
 test('opened trip details can be closed again with the keyboard', async ({ diana, page }) => {
-    test.fail(true, 'The header that opened them disappears and takes the focus with it.');
     await diana.mount(activityConfig);
     await diana.search();
     await diana.outbound.locator('.collapsible-header').focus();
