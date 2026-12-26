@@ -77,7 +77,7 @@ export function getFormPageTemplateHTML(args) {
             <button type="submit" class="btn apply-btn" id="searchBtn"><span class="btn-label">${t('search')}</span></button>
           </div>
         </form>
-        <div class="widget-footer"><a href="https://zuugle-services.com" target="_new">powered by Zuugle Services</a></div>
+        <div class="widget-footer"><a href="https://zuugle-services.com" target="_new" rel="noopener noreferrer">powered by Zuugle Services</a></div>
       </div>
     `;
 }

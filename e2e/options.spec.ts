@@ -327,7 +327,6 @@ test.describe('appearance', () => {
 
 for (const { mode, config } of [{ mode: 'activity', config: activityConfig }, { mode: 'journey', config: journeyConfig }]) {
     test(`links to other sites get no access to the page in ${mode} mode`, async ({ diana }) => {
-        test.fail(true, 'The links in the footer have no rel.');
         await diana.mount(config);
         await diana.search();
         await expect(diana.host.locator('.widget-footer a[target="_new"]')).toHaveCount(3);
