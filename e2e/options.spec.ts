@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { activityConfig, connectionsResponse, journeyConfig, multidayConfig, TODAY, trip } from './support/fixtures';
 import { expect, test } from './support/widget';
 
@@ -173,6 +174,47 @@ test.describe('origin', () => {
         const params = diana.lastRequest('connections').searchParams;
         expect(params.get('user_start_location')).toBe('Main Street 5');
         expect(params.get('user_start_location_type')).toBe('address');
+    });
+
+    const NAMED_PRESET = {
+        overrideUserStartLocation: 'Linz Hbf', overrideUserStartLocationType: 'station' as const,
+        overrideUserStartLocationDisplayName: 'Linz Hauptbahnhof',
+    };
+
+    test('a place typed over a preset origin with a display name is searched as typed', async ({ diana }) => {
+        await diana.mount({ ...activityConfig, ...NAMED_PRESET });
+        await diana.origin.fill('Main Street 5');
+        await diana.searchButton.click();
+        await expect(diana.results).toBeVisible();
+        const params = diana.lastRequest('connections').searchParams;
+        expect(params.get('user_start_location')).toBe('Main Street 5');
+        expect(params.get('user_start_location_type')).toBe('address');
+    });
+
+    for (const { how, empty } of [
+        { how: 'cleared with the button', empty: (page: Page) => page.getByRole('button', { name: 'Clear input' }).click() },
+        { how: 'erased by hand', empty: (page: Page) => page.locator('#originInput').fill('') },
+    ]) {
+        test(`a preset origin ${how} is asked for before the search`, async ({ diana, page }) => {
+            test.fail(true, 'the search starts although the field is empty');
+            await diana.mount({ ...activityConfig, ...NAMED_PRESET });
+            await expect(diana.origin).toHaveValue('Linz Hauptbahnhof');
+            await empty(page);
+            await expect(diana.origin).toHaveValue('');
+            await diana.searchButton.click();
+            await expect(page.locator('#originError')).toHaveText('Enter where you start from.');
+            await expect(diana.form).toBeVisible();
+            expect(diana.requests.filter((entry) => entry.endpoint === 'connections')).toEqual([]);
+        });
+    }
+
+    test('a preset origin cleared in journey mode is no longer marked as found', async ({ diana, page }) => {
+        test.fail(true, 'the hidden preset place stays on the emptied field');
+        await diana.mount({ ...journeyConfig, ...NAMED_PRESET });
+        await expect(page.locator('#originDot')).toHaveClass(/is-resolved/);
+        await page.getByRole('button', { name: 'Clear input' }).click();
+        await expect(diana.origin).toHaveValue('');
+        await expect(page.locator('#originDot')).not.toHaveClass(/is-resolved/);
     });
 
     test('a preset origin with a space between the coordinates is searched without it', async ({ diana }) => {
