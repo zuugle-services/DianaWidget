@@ -92,6 +92,22 @@ describe('journey mode config validation', () => {
         expect(errors.some(e => e.includes('Invalid coordinate format for overrideUserDestinationLocation'))).toBe(true);
     });
 
+    it.failing.each(['47.7262, 13.0421', '47.7262 ,13.0421', ' 47.7262 , 13.0421 '])('accepts the destination coordinates %j and keeps them without spaces', (value) => {
+        const {errors, config} = validateConfig(journeyConfig({overrideUserDestinationLocation: value, overrideUserDestinationLocationType: 'coordinates'}));
+        expect(errors).toEqual([]);
+        expect(config.overrideUserDestinationLocation).toBe('47.7262,13.0421');
+    });
+
+    it.each(['47.7262', '47.7262 13.0421', '47. 7262,13.0421', '47.7262,13.0421,5'])('still rejects the destination coordinates %j', (value) => {
+        const {errors} = validateConfig(journeyConfig({overrideUserDestinationLocation: value, overrideUserDestinationLocationType: 'coordinates'}));
+        expect(errors).toEqual([expect.stringContaining('Expected "lat,lon"')]);
+    });
+
+    it('does not touch the spaces of a destination that is an address', () => {
+        const {config} = validateConfig(journeyConfig({overrideUserDestinationLocation: 'Markt 1, Hallstatt', overrideUserDestinationLocationType: 'address'}));
+        expect(config.overrideUserDestinationLocation).toBe('Markt 1, Hallstatt');
+    });
+
     it('rejects both ends locked to the same place', () => {
         const {errors} = validateConfig(journeyConfig({
             overrideUserStartLocation: 'Linz Hbf', overrideUserStartLocationType: 'station', disableUserStartLocationField: true,
