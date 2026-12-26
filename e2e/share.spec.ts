@@ -54,7 +54,6 @@ test.describe('opening a share link', () => {
     });
 
     test('a tour of several days without a duration opens as it was shared', async ({ diana, page }) => {
-        test.fail(true, 'The shared activity is dropped because its duration is 0, and the page\'s own activity is searched.');
         // The widget sends 0 minutes for a tour without a duration, and the API returns it as it is.
         const activity = { ...activityObject(TODAY, TOMORROW), name: 'Hut to Hut Trek', duration_minutes: 0, duration_days: 2 };
         diana.mock('share', () => ({ body: shareResponse(TODAY, { dateEnd: TOMORROW, activity }) }));

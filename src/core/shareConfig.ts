@@ -138,6 +138,8 @@ export function applySharedActivityToConfig(activity: ActivityObject, share: Sha
     if (durationDays > 1) {
         config.multiday = true;
         config.activityDurationDaysFixed = durationDays;
+        // A tour configured without a duration is searched, and so shared, with 0 minutes.
+        if (activity.duration_minutes === 0) config.activityDurationMinutes = undefined;
     } else {
         config.multiday = false;
         // Must be cleared, otherwise a fixed duration left over from the host page's own
