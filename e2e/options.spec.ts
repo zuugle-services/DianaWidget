@@ -196,7 +196,6 @@ test.describe('origin', () => {
         { how: 'erased by hand', empty: (page: Page) => page.locator('#originInput').fill('') },
     ]) {
         test(`a preset origin ${how} is asked for before the search`, async ({ diana, page }) => {
-            test.fail(true, 'the search starts although the field is empty');
             await diana.mount({ ...activityConfig, ...NAMED_PRESET });
             await expect(diana.origin).toHaveValue('Linz Hauptbahnhof');
             await empty(page);
@@ -209,7 +208,6 @@ test.describe('origin', () => {
     }
 
     test('a preset origin cleared in journey mode is no longer marked as found', async ({ diana, page }) => {
-        test.fail(true, 'the hidden preset place stays on the emptied field');
         await diana.mount({ ...journeyConfig, ...NAMED_PRESET });
         await expect(page.locator('#originDot')).toHaveClass(/is-resolved/);
         await page.getByRole('button', { name: 'Clear input' }).click();

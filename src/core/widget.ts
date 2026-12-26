@@ -979,6 +979,8 @@ export default class DianaWidget {
                 this.elements.originInput.value = '';
                 this.elements.originInput.removeAttribute("data-lat");
                 this.elements.originInput.removeAttribute("data-lon");
+                this.elements.originInput.removeAttribute("data-location-value");
+                this.elements.originInput.removeAttribute("data-location-type");
                 this._syncOriginInputButtons();
                 this.elements.originInput.focus();
                 this._showRecentOrigins();
@@ -1560,7 +1562,8 @@ export default class DianaWidget {
         if (this.journey) {
             if (!(await this.journey.validateBeforeSearch())) return;
         } else {
-            if (!this.config.overrideUserStartLocation && this.elements.originInput && !this.elements.originInput.value.trim()) {
+            // A preset origin counts only as long as the visitor has not emptied the field.
+            if (this.elements.originInput && !this.elements.originInput.value.trim()) {
                 // Shown at the field itself rather than as a banner above the form.
                 this._markOriginInvalid(true, this.t('infos.originRequired'));
                 this.elements.originInput.focus();
