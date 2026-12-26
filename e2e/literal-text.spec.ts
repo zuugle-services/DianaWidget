@@ -44,6 +44,23 @@ test.describe('messages for developers (dev: true)', () => {
     });
 });
 
+test('coordinates of a suggestion that are no numbers', async ({ diana, page }) => {
+    test.fail(true, 'The coordinates are read as HTML.');
+    const text = `"><img src=x onerror='window.__injected=1'>`;
+    diana.mock('address-autocomplete', () => {
+        const { features } = suggestionsFor('Salzburg Hauptbahnhof');
+        const geometry = { type: 'Point', coordinates: [`13${text}`, `47${text}`] };
+        return { body: { features: [{ ...features[0], geometry }] } };
+    });
+    await diana.mount(activityConfig);
+    await diana.origin.fill('Salzburg');
+    const item = page.locator('#suggestions .suggestion-item');
+    await expect(item).toHaveText('Salzburg Hauptbahnhof');
+    await expect(item).toHaveAttribute('data-lat', `47${text}`);
+    await expect(item).toHaveAttribute('data-lon', `13${text}`);
+    await expectOnlyText(page);
+});
+
 for (const { kind, text } of TEXTS) {
     test.describe(`names with ${kind}`, () => {
         test('the activity of a share link', async ({ diana, page }) => {
