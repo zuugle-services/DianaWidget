@@ -2,6 +2,7 @@ import { getWidgetHeaderHTML } from './partials/_widgetHeader';
 import { getMenuDropdownHTML } from './partials/_menuDropdown';
 import { firstNonBlank, resolveActivityName } from '../utils';
 import { getDateFieldMode } from '../core/dateSelection';
+import { escapeHtml } from '../core/legInfo';
 
 /**
  * Generates the HTML for the form page.
@@ -27,10 +28,10 @@ export function getFormPageTemplateHTML(args) {
             <p id="dateError" class="field-error" role="alert" hidden></p>
           </div>`;
 
-    const destinationName = firstNonBlank(config.destinationInputName, config.activityName, config.activityStartLocationDisplayName, config.activityStartLocation) ?? '';
+    const destinationName = escapeHtml(firstNonBlank(config.destinationInputName, config.activityName, config.activityStartLocationDisplayName, config.activityStartLocation));
 
     const menuDropdownHTML = getMenuDropdownHTML({t, dropdownId: 'formMenuDropdown', isShareDisabled: true});
-    const headerHTML = getWidgetHeaderHTML({t, title: resolveActivityName(config) ?? '', menuDropdownHTML});
+    const headerHTML = getWidgetHeaderHTML({t, title: escapeHtml(resolveActivityName(config)), menuDropdownHTML});
 
     return `
       <div id="formPage" class="modal-page active">

@@ -9,9 +9,9 @@ const SHARED = { query: `?diana-share=${SHARE_ID}` };
 const ORDINARY = `Gasthof "Zur Öse" & Söhne's <3 🏔️`;
 
 const TEXTS = [
-    { kind: 'markup', text: '<img src=x onerror="window.__injected=1">', known: true },
-    { kind: 'a quote and markup', text: `"><img src=x onerror='window.__injected=1'>`, known: true },
-    { kind: 'ordinary special characters', text: ORDINARY, known: false },
+    { kind: 'markup', text: '<img src=x onerror="window.__injected=1">' },
+    { kind: 'a quote and markup', text: `"><img src=x onerror='window.__injected=1'>` },
+    { kind: 'ordinary special characters', text: ORDINARY },
 ];
 
 async function expectOnlyText(page: Page): Promise<void> {
@@ -19,10 +19,9 @@ async function expectOnlyText(page: Page): Promise<void> {
     expect(await page.evaluate(() => (window as unknown as { __injected?: number }).__injected)).toBeUndefined();
 }
 
-for (const { kind, text, known } of TEXTS) {
+for (const { kind, text } of TEXTS) {
     test.describe(`names with ${kind}`, () => {
         test('the activity of a share link', async ({ diana, page }) => {
-            test.fail(known, 'The texts of the shared activity are read as HTML.');
             const activity = {
                 ...activityObject(TODAY), name: `${text} name`,
                 start_location_display_name: `${text} start`, end_location_display_name: `${text} end`,
@@ -39,7 +38,6 @@ for (const { kind, text, known } of TEXTS) {
         });
 
         test('the locations of a share link without display names', async ({ diana, page }) => {
-            test.fail(known, 'The locations of the shared activity are read as HTML.');
             const activity = {
                 ...activityObject(TODAY), name: '',
                 start_location: `${text} start`, start_location_type: 'address', start_location_display_name: '',

@@ -2618,10 +2618,10 @@ export default class DianaWidget {
             // An activity with no configured name renders no title row at all, rather than an
             // empty one that would leave a gap above the duration lines.
             const activityName = resolveActivityName(this.config);
-            const titleHtml = activityName ? `<div class="activity-title">${activityName}</div>` : '';
+            const titleHtml = activityName ? `<div class="activity-title">${this._escapeHtml(activityName)}</div>` : '';
 
-            const startLocationDisplayText = startLocationDisplay ? `${startLocationDisplay}` : '--';
-            const endLocationDisplayText = endLocationDisplay ? `${endLocationDisplay}` : '--';
+            const startLocationDisplayText = startLocationDisplay ? this._escapeHtml(startLocationDisplay) : '--';
+            const endLocationDisplayText = endLocationDisplay ? this._escapeHtml(endLocationDisplay) : '--';
 
             return `
             <div class="activity-time-card">

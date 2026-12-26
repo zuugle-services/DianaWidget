@@ -15,7 +15,7 @@ export function getResultsPageTemplateHTML(args) {
 
     // Journey mode has no activity to share: a share link replays an activity search.
     const journey = isJourneyMode(config);
-    const title = journey ? escapeHtml(resolveJourneyTitle(config, t('journeyMode.title'))) : resolveActivityName(config) ?? '';
+    const title = escapeHtml(journey ? resolveJourneyTitle(config, t('journeyMode.title')) : resolveActivityName(config));
     const menuDropdownHTML = getMenuDropdownHTML({t, dropdownId: 'resultsMenuDropdown', isShareDisabled: !config.share || journey});
     const headerHTML = getWidgetHeaderHTML({t, title, showBackButton: true, backButtonId: 'backBtn', menuDropdownHTML});
     // Journey mode: which route and time the connections below are for (filled by JS).

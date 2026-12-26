@@ -1,6 +1,6 @@
 /**
  * Generates the HTML for a reusable widget header.
- * @param {object} args - Arguments including t, title, showBackButton, backButtonId, menuDropdownHTML, and an optional titleId.
+ * @param {object} args - Arguments including t, title (inserted as HTML, so escaped by the caller), showBackButton, backButtonId, menuDropdownHTML, and an optional titleId.
  * @returns {string} HTML string for the widget header.
  */
 export function getWidgetHeaderHTML(args) {
