@@ -112,7 +112,6 @@ test('opened trip details can be closed again with the keyboard', async ({ diana
 });
 
 test('the page that opens takes the focus with it', async ({ diana, page }) => {
-    test.fail(true, 'Focus falls back to the host page.');
     await diana.mount(activityConfig);
     await diana.pickPlace(diana.origin, 'Salzburg Haupt');
     await diana.searchButton.focus();

@@ -515,6 +515,11 @@
   width: 100%; /* Ensure pages take full width */
 }
 
+/* Focused by script on a page change, never by Tab: no ring around the whole page. */
+.modal-page:focus {
+  outline: none;
+}
+
 .modal-page.active {
   display: flex !important; /* Show active page */
 }
