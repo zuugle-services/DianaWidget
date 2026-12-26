@@ -196,7 +196,6 @@ test.describe('menu', () => {
 
 test.describe('departure point dialog', () => {
     test('keeps Tab inside, and Escape returns to its button', async ({ diana, page }) => {
-        test.fail(true, 'Tab leaves the dialog and the focus is not returned.');
         await diana.mount(activityConfig, { query: `?diana-share=${SHARE_ID}` });
         const opener = page.getByRole('button', { name: 'Change' });
         await opener.focus();

@@ -3283,6 +3283,7 @@ export default class DianaWidget {
         overlay.classList.remove('visible');
         overlay.style.display = 'none';
         this._setShareOriginStatus(null);
+        this.elements.resultsPage?.querySelector<HTMLElement>('[data-action="change-share-origin"]')?.focus({preventScroll: true});
     }
 
     /**
@@ -3310,7 +3311,16 @@ export default class DianaWidget {
             if (e.target === overlay) close();
         });
         overlay.addEventListener('keydown', (e) => {
-            if ((e as KeyboardEvent).key === 'Escape') close();
+            if (e.key === 'Escape') close();
+            if (e.key !== 'Tab') return;
+            // Tab stays inside, as in the calendar.
+            const controls = Array.from(overlay.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])'));
+            const active = this.shadowRoot?.activeElement;
+            const target = e.shiftKey && active === controls[0] ? controls[controls.length - 1]
+                : !e.shiftKey && active === controls[controls.length - 1] ? controls[0] : null;
+            if (!target) return;
+            e.preventDefault();
+            target.focus();
         });
 
         if (this.elements.shareOriginInput) {
