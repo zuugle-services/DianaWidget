@@ -152,7 +152,6 @@ test.describe('calendar', () => {
     });
 
     test('Apply returns the focus to the date field', async ({ diana, page }) => {
-        test.fail(true, 'The day buttons are drawn anew after the focus was returned.');
         await diana.mount(activityConfig);
         await page.locator('.day-btn-calendar').focus();
         await page.keyboard.press('Enter');

@@ -168,6 +168,8 @@ export class DateField {
     private _commit(value: RangeValue): void {
         this.value = {...value, awaitingEnd: false};
         this.render();
+        // The calendar returned the focus to its button, which render() has just replaced.
+        this.root.querySelector<HTMLElement>('.day-btn-calendar')?.focus({preventScroll: true});
         this.options.onChange(this.getValue());
     }
 
