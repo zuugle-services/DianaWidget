@@ -66,3 +66,20 @@ describe('overrideUserStartLocation with coordinates', () => {
         expect(errors).toEqual([expect.stringContaining('Must be a string or null')]);
     });
 });
+
+describe('timezone', () => {
+    test.failing('falls back to Europe/Vienna with a warning when it is unknown', () => {
+        const { errors, config } = validateConfig(hostConfig({timezone: 'Europe/Wien'}));
+        expect(errors).toEqual([]);
+        expect(config.timezone).toBe('Europe/Vienna');
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("'Europe/Wien'"));
+    });
+
+    it('keeps a valid one without a warning', () => {
+        const { errors, config } = validateConfig(hostConfig({timezone: 'America/New_York'}));
+        expect(errors).toEqual([]);
+        expect(config.timezone).toBe('America/New_York');
+        expect(warn).not.toHaveBeenCalled();
+    });
+});

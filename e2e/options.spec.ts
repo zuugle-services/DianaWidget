@@ -128,6 +128,16 @@ test.describe('dates', () => {
         await expect(page.locator('#activity-time')).toContainText('12.03.');
         await expect(page.locator('#activity-time')).not.toContainText('11.03.');
     });
+
+    test('an unknown timezone falls back to Vienna, also in the search', async ({ diana }) => {
+        test.fail(true, 'the widget is replaced by the configuration error');
+        await diana.mount({ ...activityConfig, timezone: 'Europe/Wien' });
+        await expect(diana.form).toBeVisible();
+        await diana.search();
+        const params = diana.lastRequest('connections').searchParams;
+        expect(params.get('timezone')).toBe('Europe/Vienna');
+        expect(params.get('activity_earliest_start_time')).toBe('08:00:00');
+    });
 });
 
 test.describe('origin', () => {
