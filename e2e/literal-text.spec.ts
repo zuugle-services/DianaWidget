@@ -21,6 +21,31 @@ async function expectOnlyText(page: Page): Promise<void> {
     expect(await page.evaluate(() => (window as unknown as { __injected?: number }).__injected)).toBeUndefined();
 }
 
+test.describe('messages for developers (dev: true)', () => {
+    const MARKUP = '<img src=x onerror=window.__injected=1>';
+
+    test('the error details of the API', async ({ diana, page }) => {
+        test.fail(true, 'The answer of the API is read as HTML.');
+        diana.expectConsoleErrors(/Search error/, /Widget Error/, /status of 500/);
+        diana.mock('connections', () => ({ status: 500, body: { error: `${MARKUP} & more`, code: '3001' } }));
+        await diana.mount({ ...activityConfig, dev: true });
+        await diana.pickPlace(diana.origin, 'Salzburg Haupt');
+        await diana.searchButton.click();
+        await diana.form.locator('.debug-toggle').click();
+        await expect(diana.form.locator('.debug-content')).toBeVisible();
+        await expect(diana.form.locator('.debug-content pre')).toHaveText(`{ "error": "${MARKUP} & more", "code": "3001" }`);
+        await expectOnlyText(page);
+    });
+
+    test('a value the configuration does not allow', async ({ diana, page }) => {
+        test.fail(true, 'The value is read as HTML.');
+        diana.expectConsoleErrors(/Configuration Errors/);
+        await diana.mount({ ...activityConfig, dev: true, activityStartLocationType: MARKUP });
+        await expect(diana.host.locator('pre')).toContainText(`Invalid activityStartLocationType '${MARKUP}'.`);
+        await expectOnlyText(page);
+    });
+});
+
 for (const { kind, text } of TEXTS) {
     test.describe(`names with ${kind}`, () => {
         test('the activity of a share link', async ({ diana, page }) => {
