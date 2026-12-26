@@ -93,7 +93,6 @@ test.describe('activity mode', () => {
     });
 
     test('the ticket shop gets no access to the page it was opened from', async ({ diana, page }) => {
-        test.fail(true, 'The shop is opened without noopener.');
         await page.addInitScript(() => {
             window.open = (...args) => { (window as unknown as { opened: unknown }).opened = args; return null; };
         });
@@ -107,7 +106,6 @@ test.describe('activity mode', () => {
 
     for (const link of ['javascript:void(0)', 'data:text/html,shop', '/shop']) {
         test(`a ticket link that is no web address (${link}) is treated like a missing one`, async ({ diana, page }) => {
-            test.fail(true, 'Any link is opened.');
             diana.expectConsoleErrors(/ticketshop link/, /Widget Error/);
             await page.addInitScript(() => {
                 window.open = (url) => { (window as unknown as { opened: unknown }).opened = String(url); return null; };

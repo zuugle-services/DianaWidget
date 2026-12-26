@@ -38,6 +38,7 @@ import {
 import { validateConfig } from './Validator';
 import { ConnectionRenderer } from './ConnectionRenderer';
 import { getTransportIcon } from './transportIcons';
+import { safeHttpUrl } from './legInfo';
 import {
     applySharedActivityToConfig,
     absoluteShareUrlPrefix,
@@ -2691,8 +2692,9 @@ export default class DianaWidget {
             });
 
             const result = await response.json();
-            if (result.ticketshop_url) {
-                window.open(result.ticketshop_url, '_blank');
+            const ticketshopUrl = safeHttpUrl(result.ticketshop_url);
+            if (ticketshopUrl) {
+                window.open(ticketshopUrl, '_blank', 'noopener,noreferrer');
             } else {
                 throw new Error('No ticketshop URL returned from the server.');
             }
