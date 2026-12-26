@@ -1043,13 +1043,18 @@ export default class DianaWidget {
 
                     const isVisible = dropdown.style.display === 'block';
                     // Close all dropdowns first
-                    menuDropdowns.forEach(d => {
-                        if (d) d.style.display = 'none';
-                    });
+                    this._closeMenus();
                     // Toggle the clicked one
                     if (!isVisible) {
                         dropdown.style.display = 'block';
+                        button.setAttribute('aria-expanded', 'true');
                     }
+                });
+                button.parentElement?.addEventListener('keydown', (e) => {
+                    if (e.key !== 'Escape' || menuDropdowns[index]?.style.display !== 'block') return;
+                    e.stopPropagation();
+                    this._closeMenus();
+                    button.focus();
                 });
             }
         });
@@ -1073,9 +1078,7 @@ export default class DianaWidget {
                         }
                         // For external links (like imprint), don't prevent default - let them navigate normally
                         // Close all dropdowns
-                        menuDropdowns.forEach(d => {
-                            if (d) d.style.display = 'none';
-                        });
+                        this._closeMenus();
                     }
                 });
             }
@@ -1096,11 +1099,16 @@ export default class DianaWidget {
             }
             // Close menu dropdowns if click is outside
             const clickedInsideMenu = menuButtons.some(b => b && b.contains(target)) || menuDropdowns.some(d => d && d.style.display === 'block' && d.contains(target));
-            if (!clickedInsideMenu) {
-                menuDropdowns.forEach(d => {
-                    if (d) d.style.display = 'none';
-                });
-            }
+            if (!clickedInsideMenu) this._closeMenus();
+        });
+    }
+
+    _closeMenus(): void {
+        [this.elements.formMenuDropdown, this.elements.resultsMenuDropdown, this.elements.contentMenuDropdown].forEach(dropdown => {
+            if (dropdown) dropdown.style.display = 'none';
+        });
+        [this.elements.formPageMenuButton, this.elements.resultsPageMenuButton, this.elements.contentPageMenuButton].forEach(button => {
+            button?.setAttribute('aria-expanded', 'false');
         });
     }
 
@@ -3497,9 +3505,7 @@ export default class DianaWidget {
         this.clearMessages();
         this.state.currentContentKey = contentKey;
         // Close all dropdowns before navigating
-        [this.elements.formMenuDropdown, this.elements.resultsMenuDropdown, this.elements.contentMenuDropdown].forEach(d => {
-            if (d) d.style.display = 'none';
-        });
+        this._closeMenus();
 
         if (this.pageManager) {
             this.pageManager.navigateToContentPage();

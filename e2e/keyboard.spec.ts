@@ -166,7 +166,6 @@ test.describe('calendar', () => {
 
 test.describe('menu', () => {
     test('tells whether it is open', async ({ diana }) => {
-        test.fail(true, 'The button has no aria-expanded.');
         await diana.mount(activityConfig);
         const button = diana.form.locator('.menu-btn-dots');
         await expect(button).toHaveAttribute('aria-expanded', 'false');
@@ -175,7 +174,6 @@ test.describe('menu', () => {
     });
 
     test('Escape closes it and returns to the button', async ({ diana, page }) => {
-        test.fail(true, 'Escape does nothing.');
         await diana.mount(activityConfig);
         const button = diana.form.locator('.menu-btn-dots');
         await button.focus();
@@ -189,7 +187,6 @@ test.describe('menu', () => {
     });
 
     test('a disabled entry is not a tab stop', async ({ diana, page }) => {
-        test.fail(true, 'It is a link that only looks disabled.');
         await diana.mount(activityConfig);
         await diana.openMenu(diana.form);
         const order = await tabThrough(page);
