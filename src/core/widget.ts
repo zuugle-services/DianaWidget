@@ -51,7 +51,7 @@ import { buildDateSlots, globalActivityWindow, usesDateDropdown } from './dateWi
 import { initialJourneyDateTime, isJourneyMode, type JourneyEndpointRole } from './journeyMode';
 import { JourneyController } from './journeyController';
 
-import { ApiService } from '../services';
+import { ApiService, isNetworkFailure } from '../services';
 import { FALLBACK_FONT_STACK, registerFallbackFont } from './fontFallback';
 import type { ApiError, FetchOptions } from '../services';
 
@@ -1357,7 +1357,8 @@ export default class DianaWidget {
 
                 void this._handleOriginChangedInShareMode();
             } else {
-                throw new Error(this.t('errors.reverseGeocodeNoResults'));
+                const userMessage = this.t('errors.reverseGeocodeNoResults');
+                throw Object.assign(new Error(userMessage), {userMessage});
             }
         } catch (error) {
             if (error.isSessionExpired) return;
@@ -1366,10 +1367,10 @@ export default class DianaWidget {
             let errorMessage;
             if (error.body && typeof error.body === 'object' && error.body.code) {
                 errorMessage = this.t(getApiErrorTranslationKey(error.body.code));
-            } else if (error.message && error.message.toLowerCase().includes('failed to fetch')) {
+            } else if (isNetworkFailure(error)) {
                 errorMessage = !window.navigator.onLine ? this.t('errors.api.networkError') : this.t('errors.api.apiUnreachable');
             } else {
-                errorMessage = error.message || this.t('errors.reverseGeocodeFailed');
+                errorMessage = error.userMessage ?? this.t('errors.api.unknown');
             }
             this._showOriginLookupError(errorMessage);
         } finally {
@@ -1630,7 +1631,7 @@ export default class DianaWidget {
             console.error("Search error:", error);
             let errorMessage = this.t('errors.connectionError');
             let errorResponse = null;
-            if (error.message && error.message.toLowerCase().includes('failed to fetch')) {
+            if (isNetworkFailure(error)) {
                 errorMessage = !window.navigator.onLine ? this.t('errors.api.networkError') : this.t('errors.api.apiUnreachable');
             } else if (error.response) {
                 errorResponse = error.response;
@@ -1673,7 +1674,7 @@ export default class DianaWidget {
             let errorMessage = this.t('errors.suggestionError');
             if (error.body && typeof error.body === 'object' && error.body.code) {
                 errorMessage = this.t(getApiErrorTranslationKey(error.body.code));
-            } else if (error.message && error.message.toLowerCase().includes('failed to fetch')) {
+            } else if (isNetworkFailure(error)) {
                 errorMessage = !window.navigator.onLine ? this.t('errors.api.networkError') : this.t('errors.api.apiUnreachable');
             }
             // The caller shows this inside the suggestion list, next to the field.

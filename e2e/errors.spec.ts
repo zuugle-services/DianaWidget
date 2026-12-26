@@ -165,7 +165,6 @@ for (const { browser, words } of [
 
         for (const { mode, config } of [{ mode: 'activity', config: activityConfig }, { mode: 'journey', config: journeyConfig }]) {
             test(`shows a readable message after a search in ${mode} mode`, async ({ diana, page }) => {
-                test.fail(true, 'The browser\'s own English error text is shown.');
                 diana.expectConsoleErrors(...SEARCH_ERRORS);
                 await diana.mount(config);
                 await diana.pickPlace(diana.origin, 'Salzburg Haupt');
@@ -177,7 +176,6 @@ for (const { browser, words } of [
         }
 
         test('shows the same message for suggestions', async ({ diana, page }) => {
-            test.fail(true, 'A general message is shown instead of the one for a lost connection.');
             diana.expectConsoleErrors(/Suggestions error/);
             await diana.mount(activityConfig);
             await loseConnection(page);
@@ -186,7 +184,6 @@ for (const { browser, words } of [
         });
 
         test('shows a readable message for the current location', async ({ diana, page, context }) => {
-            test.fail(true, 'The browser\'s own English error text is shown.');
             diana.expectConsoleErrors(/Reverse geocode error/);
             await context.grantPermissions(['geolocation']);
             await context.setGeolocation({ latitude: 47.8131, longitude: 13.0457 });
@@ -203,7 +200,6 @@ for (const { name, reply } of [
     { name: 'is answered with something other than JSON', reply: { body: '<html><body>Maintenance</body></html>' } },
 ]) {
     test(`a current location that ${name} shows a readable message`, async ({ diana, page, context }) => {
-        test.fail(true, 'The technical error text is shown.');
         diana.expectConsoleErrors(/Reverse geocode error/, /Failed to load resource/);
         await context.grantPermissions(['geolocation']);
         await context.setGeolocation({ latitude: 47.8131, longitude: 13.0457 });

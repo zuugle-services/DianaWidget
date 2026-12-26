@@ -18,6 +18,8 @@ import type {
  */
 export interface ApiError extends Error {
     isSessionExpired?: boolean;
+    /** The request never got an answer: offline, API unreachable, blocked. */
+    isNetworkFailure?: boolean;
     response?: Response;
     body?: unknown;
 }
@@ -121,7 +123,14 @@ export class ApiService {
             }
         };
 
-        const response = await fetch(url, fetchOptions);
+        let response: Response;
+        try {
+            response = await fetch(url, fetchOptions);
+        } catch (error) {
+            // Every browser words this TypeError differently, so it is marked here.
+            if (error instanceof TypeError) (error as ApiError).isNetworkFailure = true;
+            throw error;
+        }
 
         if (response.ok) {
             return response;
@@ -297,6 +306,14 @@ function hasErrorCode(body: unknown): body is ApiErrorBody {
 }
 
 /**
+ * Whether the connection to the API was lost: before an answer came (marked in ApiService.fetch),
+ * or, in Chromium, while its body was being read.
+ */
+export function isNetworkFailure(error: ApiError): boolean {
+    return error.isNetworkFailure === true || !!error.message?.toLowerCase().includes('failed to fetch');
+}
+
+/**
  * Helper function to determine error message from API error
  * @param error - The error object
  * @param getErrorMessage - Translation function
@@ -309,7 +326,7 @@ export function getApiErrorMessage(
 ): string {
     if (error.body && hasErrorCode(error.body) && error.body.code) {
         return getErrorMessage(getApiErrorTranslationKey(error.body.code));
-    } else if (error.message && error.message.toLowerCase().includes('failed to fetch')) {
+    } else if (isNetworkFailure(error)) {
         return !window.navigator.onLine 
             ? getErrorMessage('errors.api.networkError') 
             : getErrorMessage('errors.api.apiUnreachable');
