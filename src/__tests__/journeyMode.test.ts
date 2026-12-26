@@ -92,7 +92,7 @@ describe('journey mode config validation', () => {
         expect(errors.some(e => e.includes('Invalid coordinate format for overrideUserDestinationLocation'))).toBe(true);
     });
 
-    it.failing.each(['47.7262, 13.0421', '47.7262 ,13.0421', ' 47.7262 , 13.0421 '])('accepts the destination coordinates %j and keeps them without spaces', (value) => {
+    it.each(['47.7262, 13.0421', '47.7262 ,13.0421', ' 47.7262 , 13.0421 '])('accepts the destination coordinates %j and keeps them without spaces', (value) => {
         const {errors, config} = validateConfig(journeyConfig({overrideUserDestinationLocation: value, overrideUserDestinationLocationType: 'coordinates'}));
         expect(errors).toEqual([]);
         expect(config.overrideUserDestinationLocation).toBe('47.7262,13.0421');

@@ -66,7 +66,7 @@ const JOURNEY_ONLY_FIELDS = [
     'overrideUserDestinationLocationDisplayName', 'journeyTitle', 'journeyDate', 'journeyTime',
 ] as const;
 
-const COORDS_REGEX = /^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/;
+const COORDS_REGEX = /^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/;
 const TIME_REGEX = /^(2[0-3]|[01]?[0-9]):([0-5][0-9])$/;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -123,8 +123,13 @@ export function validateJourneyConfig(
     } else if (destination) {
         if (!isValidLocationType(config.overrideUserDestinationLocationType)) {
             errors.push(`Invalid or missing overrideUserDestinationLocationType '${config.overrideUserDestinationLocationType}'.`);
-        } else if (isCoordinateLocationType(config.overrideUserDestinationLocationType) && !COORDS_REGEX.test(destination.trim())) {
-            errors.push(`Invalid coordinate format for overrideUserDestinationLocation: '${destination}'. Expected "lat,lon".`);
+        } else if (isCoordinateLocationType(config.overrideUserDestinationLocationType)) {
+            if (!COORDS_REGEX.test(destination)) {
+                errors.push(`Invalid coordinate format for overrideUserDestinationLocation: '${destination}'. Expected "lat,lon".`);
+            } else {
+                // Spaces are fine to write, as in overrideUserStartLocation; the value is kept without them.
+                config.overrideUserDestinationLocation = destination.replace(/\s+/g, '');
+            }
         }
     }
     if (config.disableUserDestinationLocationField && !destination) {
