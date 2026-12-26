@@ -17,6 +17,26 @@ test.describe('sharing', () => {
         expect(created).toMatchObject({ origin: 'Salzburg Hauptbahnhof', date: TODAY, to_connection_start_time: `${TODAY}T07:10:00Z` });
     });
 
+    test('a shareURLPrefix without a host creates a link on this site', async ({ diana, page, context }) => {
+        test.fail(true, 'The API refuses the relative address, so no link is created.');
+        diana.expectConsoleErrors(/Share failed/, /Widget Error/, /Failed to load resource/);
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: undefined }); });
+        // Like the API: only a complete URL is accepted.
+        diana.mock('share-create', (request) => /^https?:\/\//.test(request.postDataJSON().shareURLPrefix)
+            ? { status: 201, body: { shareId: SHARE_ID } }
+            : { status: 400, body: { shareURLPrefix: ['Enter a valid URL.'] } });
+        await diana.mount({ ...activityConfig, shareURLPrefix: '/tour?lang=en' });
+        await diana.search();
+        const menu = await diana.openMenu(diana.results);
+        await menu.getByText('Share').click();
+        await expect(page.locator('#resultsInfoContainer')).toHaveText('Share URL copied to clipboard!');
+        const { origin } = new URL(page.url());
+        const created = diana.requests.find(({ endpoint }) => endpoint === 'share-create')!.request.postDataJSON();
+        expect(created.shareURLPrefix).toBe(`${origin}/tour?lang=en`);
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/tour?lang=en&diana-share=${SHARE_ID}`);
+    });
+
     test('share: false disables the menu item', async ({ diana }) => {
         await diana.mount({ ...activityConfig, share: false });
         await diana.search();
