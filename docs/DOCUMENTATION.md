@@ -16,6 +16,7 @@ This is the detailed reference for the Diana GreenConnect widget. For a quick st
 * [Hiding the widget when no date is left](#hiding-the-widget-when-no-date-is-left)
 * [A-to-B journey mode](#a-to-b-journey-mode)
 * [Token Expiration and Refresh](#token-expiration-and-refresh)
+* [Content Security Policy](#content-security-policy)
 * [Styling & Theming](#styling--theming)
 * [Architecture](#architecture)
 * [TypeScript Types](#typescript-types)
@@ -709,6 +710,29 @@ const dianaWidgetInstance = new window.DianaWidget(window.dianaActivityConfig, "
 ```
 
 By implementing the `onApiTokenExpired` callback, you provide the best possible user experience, while the widget's built-in fallback ensures a safe and user-friendly alternative for all scenarios.
+
+## Content Security Policy
+
+If your site sends a `Content-Security-Policy` header, the widget needs these sources:
+
+| Directive     | Source                              | Needed for |
+|:--------------|:------------------------------------|:-----------|
+| `script-src`  | `https://diana.zuugle-services.net` | The hosted bundle. Your own host instead if you serve the bundle yourself. |
+| `style-src`   | `'unsafe-inline'`                   | The widget creates `<style>` elements and uses `style` attributes in its markup. |
+| `font-src`    | `data:`                             | The fallback font, which is part of the bundle. Only used when your page defines no font of its own. |
+| `img-src`     | `data:`                             | The icons of the date dropdown (`dateList` / `openingHours`). |
+| `connect-src` | `https://api.zuugle-services.net`   | The API requests. The host of `apiBaseUrl` instead if you set that option. |
+
+As a header (add what the rest of your page needs):
+
+```
+Content-Security-Policy: script-src 'self' https://diana.zuugle-services.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://api.zuugle-services.net
+```
+
+* The script that sets the config and calls `new window.DianaWidget(...)` is yours. If it is inline, as in the examples
+  here, `script-src` also has to allow it, with a nonce or hash of your own; or move it to a file on your site.
+* The widget has no nonce option: it cannot put a nonce on the styles it creates. Do not add a nonce or hash to
+  `style-src` either, because browsers then ignore `'unsafe-inline'` and block the widget's styles.
 
 ## Styling & Theming
 
