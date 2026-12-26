@@ -74,6 +74,47 @@ test.describe('opening a share link', () => {
         await expect(diana.outbound).toContainText('08:10');
     });
 
+    for (const { name, reply } of [
+        { name: 'is refused by the API', reply: { status: 404, body: { error: 'No connections found.', code: '2027' } } },
+        { name: 'times out', reply: { status: 504, body: '<html><body>Gateway Timeout</body></html>' } },
+    ]) {
+        test(`the departure point falls back when the new search ${name}`, async ({ diana, page }) => {
+            test.fail(true, 'The old trips stay on screen under the name of the new departure point.');
+            diana.expectConsoleErrors(/Search error/, /Widget Error/, /Failed to load resource/);
+            await diana.mount(activityConfig, SHARED);
+            await page.locator('#topSlider button[data-index="2"]').click();
+            await expect(diana.outbound).toContainText('09:10');
+
+            diana.mock('connections', () => reply);
+            await page.getByRole('button', { name: 'Change' }).click();
+            const dialog = page.getByRole('dialog', { name: 'Change departure point' });
+            await dialog.locator('#shareOriginInput').fill('Hallstatt');
+            await dialog.getByRole('option').first().click();
+            await expect(diana.resultsError).not.toBeEmpty();
+            await expect(page.locator('.share-origin-current-value')).toHaveText('Salzburg Hauptbahnhof');
+            await expect(diana.resultsError).toHaveText('No connections could be loaded from this departure point. The previous journey is still shown.');
+            await expect(diana.origin).toHaveAttribute('data-lat', '47.8131');
+            // The trip the recipient had picked, not the shared one again.
+            await expect(diana.outbound).toContainText('09:10');
+            await expect(page.locator('#topSlider button[data-index]')).toHaveCount(3);
+        });
+    }
+
+    test('a new departure point that fails after a failed first search shows the reason', async ({ diana, page }) => {
+        test.fail(true, 'The message says a previous journey is still shown, but there is none.');
+        diana.expectConsoleErrors(/Search error/, /Widget Error/, /Failed to load resource/);
+        diana.mock('connections', () => ({ status: 500, body: { code: '3001' } }));
+        await diana.mount(activityConfig, SHARED);
+        await expect(diana.resultsError).toHaveText(/^Oops! Something went wrong on our end/);
+        await page.getByRole('button', { name: 'Change' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Change departure point' });
+        await dialog.locator('#shareOriginInput').fill('Hallstatt');
+        await dialog.getByRole('option').first().click();
+        await expect.poll(() => diana.requests.filter(({ endpoint }) => endpoint === 'connections').length).toBe(2);
+        await expect(page.locator('#resultsSkeleton')).toBeHidden();
+        await expect(diana.resultsError).toHaveText(/^Oops! Something went wrong on our end/);
+    });
+
     test('a share for a past day opens the form with a note', async ({ diana, page }) => {
         diana.mock('share', () => ({ body: shareResponse('2027-03-01') }));
         await diana.mount(activityConfig, SHARED);
