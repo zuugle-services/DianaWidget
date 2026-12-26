@@ -442,7 +442,10 @@ export class JourneyController {
         } catch (error) {
             return !(error as ApiError)?.isSessionExpired;
         }
-        if (generation !== this.widget.searchGeneration) return false;
+        if (generation !== this.widget.searchGeneration || !this.widget._isStillTyped(input, query)) return false;
+        // The visitor may have gone to the other field meanwhile; these places belong to this one.
+        this.closeList(this.activeField);
+        this.widget._activeLocationField = role;
         this.widget.lastQuery = query;
         this.widget.state.suggestions = features;
         this.widget.renderSuggestions(features.length > 0

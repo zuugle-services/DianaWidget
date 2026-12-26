@@ -145,7 +145,6 @@ test.describe('late suggestions', () => {
     ]) {
         for (const { outcome, status } of [{ outcome: 'places', status: 200 }, { outcome: 'a failure', status: 500 }]) {
             test(`${name}: ${outcome} arriving after a pick leave the list closed`, async ({ diana, page }) => {
-                test.fail(true, 'the list opens again');
                 diana.expectConsoleErrors(/Suggestions error/, /Failed to load resource/);
                 const release = holdBack(diana, 'Halls', status);
                 await diana.mount(config);
@@ -166,7 +165,6 @@ test.describe('late suggestions', () => {
         }
 
         test(`${name}: places arriving after the field was cleared leave it alone`, async ({ diana, page }) => {
-            test.fail(true, 'the list opens under the empty field');
             const release = holdBack(diana, 'Halls');
             await diana.mount(config);
             await page.locator(field).fill('Halls');
@@ -180,7 +178,6 @@ test.describe('late suggestions', () => {
         });
 
         test(`${name}: a pick right after the last letter leaves the list closed`, async ({ diana, page }) => {
-            test.fail(true, 'the text typed before the pick is still looked up');
             await diana.mount(config);
             await page.locator(field).fill('Hall');
             const option = page.locator(`${list} .suggestion-item`, { hasText: 'Hallstatt Markt' });
@@ -215,7 +212,6 @@ test.describe('late suggestions', () => {
     });
 
     test('places arriving while the search runs do not open the list', async ({ diana, page }) => {
-        test.fail(true, 'the list opens over the form while the connections load');
         const release = holdBack(diana, 'Halls');
         const answerSearch = diana.delay('connections');
         await diana.mount({ ...activityConfig, overrideUserStartLocation: 'Linz Hbf', overrideUserStartLocationType: 'station' });
@@ -231,7 +227,6 @@ test.describe('late suggestions', () => {
     });
 
     test('places for the start do not show up under the destination', async ({ diana, page }) => {
-        test.fail(true, 'the list opens under the field that has the focus');
         const release = holdBack(diana, 'Halls');
         await diana.mount(journeyConfig);
         await diana.origin.fill('Halls');
@@ -244,7 +239,6 @@ test.describe('late suggestions', () => {
     });
 
     test('the start stops loading when its places arrive while the destination is typed', async ({ diana, page }) => {
-        test.fail(true, 'the start shows its loading sign for good');
         const release = holdBack(diana, 'Halls');
         await diana.mount(journeyConfig);
         await diana.origin.fill('Halls');
@@ -259,7 +253,6 @@ test.describe('late suggestions', () => {
 
     for (const { mode, config } of [{ mode: 'activity', config: activityConfig }, { mode: 'journey', config: journeyConfig }]) {
         test(`places looked up by a search in ${mode} mode do not replace a later pick`, async ({ diana, page }) => {
-            test.fail(true, 'the picked start is marked as not found and the old places are offered');
             const release = holdBack(diana, 'Hallein');
             await diana.mount(config);
             if (mode === 'journey') await diana.pickPlace(diana.destination, 'Hallstatt');
@@ -275,7 +268,6 @@ test.describe('late suggestions', () => {
     }
 
     test('places for the start looked up by a search open under the start', async ({ diana, page }) => {
-        test.fail(true, 'the focus jumps to the start without the places to pick from');
         const release = holdBack(diana, 'Hallein');
         await diana.mount(journeyConfig);
         await diana.pickPlace(diana.destination, 'Hallstatt');

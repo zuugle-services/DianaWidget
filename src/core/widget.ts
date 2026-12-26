@@ -182,6 +182,8 @@ export default class DianaWidget {
     elements: WidgetElements;
     debouncedHandleAddressInput: (query: string) => void;
     lastQuery: string;
+    /** The newest text looked up for each address field, by the field's container. */
+    private fieldLookups = new WeakMap<Element, string>();
     private apiService: ApiService | null;
     private connectionRenderer: ConnectionRenderer | null;
 
@@ -238,7 +240,8 @@ export default class DianaWidget {
         this.searchGeneration = 0;
         this.journey = null;
         this._activeLocationField = 'origin';
-        this.debouncedHandleAddressInput = debounce((query: string) => this.handleAddressInput(query), ADDRESS_INPUT_DEBOUNCE_MS);
+        const lookUp = debounce((query: string, isCurrent: () => boolean) => this.handleAddressInput(query, isCurrent), ADDRESS_INPUT_DEBOUNCE_MS);
+        this.debouncedHandleAddressInput = (query) => lookUp(query, this._typingCheck(query));
         
         const validationResult = validateConfig(this.config);
         this.config = validationResult.config;
@@ -1374,7 +1377,25 @@ export default class DianaWidget {
         }
     }
 
-    async handleAddressInput(query) {
+    /** Whether a field still holds this text, not yet matched to a place. */
+    _isStillTyped(input: HTMLInputElement | null, query: string): boolean {
+        return !!input && !input.hasAttribute('data-lat') && input.value.trim() === query;
+    }
+
+    /**
+     * Remembers what the visitor is typing and where. The returned check turns false once they
+     * have picked a place, changed or cleared the text, gone to another field or started a search.
+     */
+    _typingCheck(query: string): () => boolean {
+        const {input} = this._originSearchTarget();
+        const generation = this.searchGeneration;
+        return () => generation === this.searchGeneration
+            && this._originSearchTarget().input === input
+            && this._isStillTyped(input, query);
+    }
+
+    async handleAddressInput(query: string, isCurrent: () => boolean = this._typingCheck(query)): Promise<void> {
+        if (!isCurrent()) return;
         const fieldContainer = this._originSearchTarget().input?.closest('.input-container');
         if (query.length < 2) {
             this.lastQuery = query;
@@ -1390,9 +1411,10 @@ export default class DianaWidget {
         }
         this.lastQuery = query;
         fieldContainer?.classList.add('is-loading');
+        if (fieldContainer) this.fieldLookups.set(fieldContainer, query);
         try {
             const results = await this.fetchSuggestions(query);
-            if (query === this.lastQuery) {
+            if (query === this.lastQuery && isCurrent()) {
                 this.state.suggestions = (!results || !results.features || results.features.length === 0) ? [] : results.features;
                 // While a search is blocked on an unmatched origin, keep the "choose from the list" hint.
                 const hint = this._originSearchTarget().input?.getAttribute('aria-invalid') === 'true'
@@ -1401,14 +1423,15 @@ export default class DianaWidget {
                 this.renderSuggestions(this.state.suggestions.length > 0 ? hint : {text: this.t('noPlacesFound')});
             }
         } catch (error) {
-            if (query === this.lastQuery && !error.isSessionExpired) {
+            if (query === this.lastQuery && isCurrent() && !error.isSessionExpired) {
                 const errorMessage = error.userMessage ?? this.t('errors.suggestionError');
                 // Shown inside the dropdown, where the user is looking, rather than as a form banner.
                 this.state.suggestions = [];
                 this.renderSuggestions({text: errorMessage, isError: true});
             }
         } finally {
-            if (query === this.lastQuery) fieldContainer?.classList.remove('is-loading');
+            // Per field: typing in the other field must not leave this one loading.
+            if (fieldContainer && this.fieldLookups.get(fieldContainer) === query) fieldContainer.classList.remove('is-loading');
         }
     }
 
@@ -1529,7 +1552,7 @@ export default class DianaWidget {
         } catch (error) {
             return !error?.isSessionExpired;
         }
-        if (generation !== this.searchGeneration) return false;
+        if (generation !== this.searchGeneration || !this._isStillTyped(input, query)) return false;
 
         this.lastQuery = query;
         this.state.suggestions = features;
