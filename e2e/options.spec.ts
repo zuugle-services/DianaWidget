@@ -146,7 +146,20 @@ test.describe('origin', () => {
         expect(params.get('user_start_location_type')).toBe('station');
     });
 
-    test('a locked origin stays locked after a search', async ({ diana, page }) => {
+    test('a preset origin with a space between the coordinates is searched without it', async ({ diana }) => {
+        test.fail(true, 'the space is taken for a configuration error');
+        await diana.mount({
+            ...activityConfig, overrideUserStartLocation: '47.8131, 13.0457', overrideUserStartLocationType: 'coordinates',
+        });
+        await expect(diana.form).toBeVisible();
+        await diana.searchButton.click();
+        await expect(diana.results).toBeVisible();
+        const params = diana.lastRequest('connections').searchParams;
+        expect(params.get('user_start_location')).toBe('47.8131,13.0457');
+        expect(params.get('user_start_location_type')).toBe('coordinates');
+    });
+
+    test('a locked origin stays locked after a search',async ({ diana, page }) => {
         await diana.mount({
             ...activityConfig, overrideUserStartLocation: 'Linz Hbf', overrideUserStartLocationType: 'station', disableUserStartLocationField: true,
         });
