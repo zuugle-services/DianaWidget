@@ -459,7 +459,7 @@ export default class DianaWidget {
         if (this.config.dev) {
             const errorMsg = `Configuration Errors:\n- ${errors.join('\n- ')}`;
             console.error("Diana GreenConnect Widget: " + errorMsg);
-            this._showFatalError("Widget Configuration Error", `<pre style="text-align: left; white-space: pre-wrap;">${errorMsg}</pre>`);
+            this._showFatalError("Widget Configuration Error", `<pre style="text-align: left; white-space: pre-wrap;">${this._escapeHtml(errorMsg)}</pre>`);
         } else {
             console.error(`Diana GreenConnect Widget: Configuration errors found. Showing fallback. Details: ${errors.join(', ')}`);
             this._showFallbackUI();
@@ -3853,7 +3853,7 @@ export default class DianaWidget {
         container.innerHTML = `
             <div class="debug-toggle">${this.t('debug.showDetails')}</div>
             <div class="debug-content" style="display:none;">
-                <pre>${content}</pre>
+                <pre>${this._escapeHtml(content)}</pre>
             </div>`;
         container.querySelector('.debug-toggle')?.addEventListener('click', (e) => {
             const target = e.target as HTMLElement;

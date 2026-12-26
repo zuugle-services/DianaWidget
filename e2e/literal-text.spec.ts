@@ -25,7 +25,6 @@ test.describe('messages for developers (dev: true)', () => {
     const MARKUP = '<img src=x onerror=window.__injected=1>';
 
     test('the error details of the API', async ({ diana, page }) => {
-        test.fail(true, 'The answer of the API is read as HTML.');
         diana.expectConsoleErrors(/Search error/, /Widget Error/, /status of 500/);
         diana.mock('connections', () => ({ status: 500, body: { error: `${MARKUP} & more`, code: '3001' } }));
         await diana.mount({ ...activityConfig, dev: true });
@@ -38,7 +37,6 @@ test.describe('messages for developers (dev: true)', () => {
     });
 
     test('a value the configuration does not allow', async ({ diana, page }) => {
-        test.fail(true, 'The value is read as HTML.');
         diana.expectConsoleErrors(/Configuration Errors/);
         await diana.mount({ ...activityConfig, dev: true, activityStartLocationType: MARKUP });
         await expect(diana.host.locator('pre')).toContainText(`Invalid activityStartLocationType '${MARKUP}'.`);
