@@ -51,7 +51,6 @@ for (const { mode, config, endpoint, isEarlier } of [
         }
 
         test('earlier trips of the previous search are not added to the new results', async ({ diana }) => {
-            test.fail(true, 'the late answer is merged into the list of the new search');
             const release = delayEarlier(diana);
             await searchAgainWhileEarlierLoads(diana);
             release();
@@ -62,7 +61,6 @@ for (const { mode, config, endpoint, isEarlier } of [
         });
 
         test('earlier trips of the previous search that fail leave the new results alone', async ({ diana }) => {
-            test.fail(true, 'the late failure removes the button of the new list');
             const release = delayEarlier(diana, 500);
             diana.expectConsoleErrors(/Failed to load resource/);
             await searchAgainWhileEarlierLoads(diana);
@@ -87,12 +85,11 @@ for (const { mode, config, endpoint, isEarlier } of [
             await expect(slots(diana)).toHaveCount(3);
         });
 
-        for (const { name, status, reason } of [
-            { name: 'fails', status: 500, reason: 'the first search is still run and drawn over the results' },
-            { name: 'finds places', status: 200, reason: 'the places open over the form and the field is marked as wrong' },
+        for (const { name, status } of [
+            { name: 'fails', status: 500 },
+            { name: 'finds places', status: 200 },
         ]) {
             test(`a place lookup of an overtaken search that ${name} changes nothing`, async ({ diana, page }) => {
-                test.fail(true, reason);
                 diana.expectConsoleErrors(/Suggestions error/, /Failed to load resource/);
                 const suggestions = diana.handlerOf('address-autocomplete');
                 let release: () => void = () => undefined;
@@ -126,7 +123,6 @@ for (const { mode, config, endpoint, isEarlier } of [
 
 test.describe('late answers on a shared journey', () => {
     test('the newest of two departure points wins, whichever answer comes first', async ({ diana, page, context }) => {
-        test.fail(true, 'the late answer for the first departure point replaces the newer connections');
         await context.grantPermissions(['geolocation']);
         await context.setGeolocation({ latitude: 47.8131, longitude: 13.0457 });
         await diana.mount(activityConfig, SHARED);
@@ -166,7 +162,6 @@ test.describe('late answers on a shared journey', () => {
 
     for (const start of ['opening the link', 'changing the departure point']) {
         test(`going back to the form while ${start} still loads stays on the form`, async ({ diana, page }) => {
-            test.fail(true, 'the form stays locked until the answer comes, which then opens the results');
             const connections = diana.handlerOf('connections');
             let release = diana.delay('connections');
             await diana.mount(activityConfig, SHARED);

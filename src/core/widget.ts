@@ -207,10 +207,11 @@ export default class DianaWidget {
     private _lastSearchedOrigin: OriginValue | null;
 
     /**
-     * Incremented for every re-plan in share mode. A search whose token is stale lost the
-     * race to a newer one and must not paint or roll anything back.
+     * Counts the searches; going back to the form counts too. Whoever awaits an answer compares
+     * the number from before with this one: a different number means the guest has moved on, and
+     * the answer (or error) must not change state or page.
      */
-    private _originSearchToken: number;
+    searchGeneration: number;
 
     constructor(config: PartialWidgetConfig = {}, containerId: string = "dianaWidgetContainer") {
         // Initialize default config using imported constant
@@ -234,7 +235,7 @@ export default class DianaWidget {
         this.connectionRenderer = null;
         this._shareUrlCache = null;
         this._lastSearchedOrigin = null;
-        this._originSearchToken = 0;
+        this.searchGeneration = 0;
         this.journey = null;
         this._activeLocationField = 'origin';
         this.debouncedHandleAddressInput = debounce((query: string) => this.handleAddressInput(query), ADDRESS_INPUT_DEBOUNCE_MS);
@@ -1518,6 +1519,7 @@ export default class DianaWidget {
         // A host-provided default origin (the field's initial value attribute) is trusted as-is.
         if (input.defaultValue.trim() && query === input.defaultValue.trim()) return true;
 
+        const generation = this.searchGeneration;
         let features;
         try {
             const results = await this.fetchSuggestions(query);
@@ -1525,6 +1527,7 @@ export default class DianaWidget {
         } catch (error) {
             return !error?.isSessionExpired;
         }
+        if (generation !== this.searchGeneration) return false;
 
         this.lastQuery = query;
         this.state.suggestions = features;
@@ -1536,7 +1539,14 @@ export default class DianaWidget {
         return false;
     }
 
+    /** Makes every search and "load earlier/later" still under way outdated, and frees the form it had locked. */
+    _supersedeSearches(): number {
+        if (this.state.loading) this.setLoadingState(false);
+        return ++this.searchGeneration;
+    }
+
     async handleSearch(): Promise<void> {
+        const generation = this._supersedeSearches();
         if (this.loadingTextTimeout1) clearTimeout(this.loadingTextTimeout1);
         if (this.loadingTextTimeout2) clearTimeout(this.loadingTextTimeout2);
         this.loadingTextTimeout1 = null;
@@ -1561,7 +1571,7 @@ export default class DianaWidget {
                 return;
             }
         }
-
+        if (generation !== this.searchGeneration) return;
 
         if (!this._validateDates()) return;
 
@@ -1582,9 +1592,11 @@ export default class DianaWidget {
                 // No connections: renderConnectionResults() already chose the page and put the message there.
                 if (this.state.toConnections.length === 0 && this.state.fromConnections.length === 0) return;
             }
+            if (generation !== this.searchGeneration) return;
             this.navigateToResults();
             this.slideToRecommendedConnections();
         } catch (error) {
+            if (generation !== this.searchGeneration) return;
             if (error.isSessionExpired) {
                 this.setLoadingState(false);
                 return;
@@ -1615,7 +1627,8 @@ export default class DianaWidget {
             // that is still on screen - _handleOriginChangedInShareMode() restores it.
             this.showError(errorMessage, this._activeMessagePage(), true, errorResponse);
         } finally {
-            this.setLoadingState(false);
+            // An outdated search was already released; the loading state now belongs to the newer one.
+            if (generation === this.searchGeneration) this.setLoadingState(false);
         }
     }
 
@@ -1744,6 +1757,7 @@ export default class DianaWidget {
     }
 
     async fetchActivityData(): Promise<void> {
+        const generation = this.searchGeneration;
         const params = this._buildActivityParams();
 
         // Type assertion needed as URLSearchParams expects Record<string, string> but params has mixed types
@@ -1753,6 +1767,7 @@ export default class DianaWidget {
         );
 
         const result = await response.json();
+        if (generation !== this.searchGeneration) return;
         if (!result?.connections?.from_activity || !result?.connections?.to_activity) {
             console.error("API response missing expected connection data:", result);
             const apiError: ApiError = new Error(this.t('errors.api.invalidDataReceived'));
@@ -1806,6 +1821,7 @@ export default class DianaWidget {
         }
         const currentConnections = direction === 'to' ? this.state.toConnections : this.state.fromConnections;
         if (!currentConnections.length) return;
+        const generation = this.searchGeneration;
 
         const scrollBtn = direction === 'to'
             ? (scrollType === 'before' ? this.elements.topEarlierBtn : this.elements.topLaterBtn)
@@ -1835,7 +1851,7 @@ export default class DianaWidget {
             const response = await this._fetchApi(`${this.config.apiBaseUrl}/connections?${queryString}`);
             const result = await response.json();
 
-            if (!result?.connections) return;
+            if (generation !== this.searchGeneration || !result?.connections) return;
 
             if (direction === 'to' && Array.isArray(result.connections.to_activity)) {
                 const newConns: Connection[] = result.connections.to_activity;
@@ -1929,6 +1945,7 @@ export default class DianaWidget {
 
             this.updateScrollButtons();
         } catch (error) {
+            if (generation !== this.searchGeneration) return;
             console.error("Scroll fetch error:", error);
             // Hide the clicked button on error to avoid repeated failed fetches
             if (direction === 'to') {
@@ -2804,6 +2821,8 @@ export default class DianaWidget {
     }
 
     navigateToForm(): void {
+        this._supersedeSearches();
+        this._setResultsSkeletonVisible(false);
         this.clearMessages();
         if (this.pageManager) {
             this.pageManager.navigateToForm();
@@ -3227,14 +3246,16 @@ export default class DianaWidget {
     /**
      * Runs the search for a shared journey, reporting failures as a share-load error.
      *
-     * @returns false when the request itself failed. Empty connection lists are *not* a
+     * @returns false when the request itself failed or the guest has moved on meanwhile. Empty connection lists are *not* a
      *          failure - callers that retry from a different origin need to tell the two
      *          apart, since a transport error says nothing about the departure point.
      */
     async _runSharedSearch(): Promise<boolean> {
         try {
-            await this.handleSearch();
-            return true;
+            const search = this.handleSearch();
+            const generation = this.searchGeneration;
+            await search;
+            return generation === this.searchGeneration;
         } catch (error) {
             if (error.isSessionExpired) return false;
             console.error("Failed to load connections for shared journey:", error);
@@ -3363,17 +3384,18 @@ export default class DianaWidget {
 
         // Two quick origin changes fire two overlapping /connections requests. Only the
         // newest may paint - and, crucially, only the newest may roll anything back.
-        const token = ++this._originSearchToken;
         const previousOrigin = this._lastSearchedOrigin;
         const previousResults = this._snapshotConnectionState();
 
         this._setResultsSkeletonVisible(true);
 
         let failure: string | null = null;
+        // handleSearch() reports its own transport/API errors through
+        // _activeMessagePage(), i.e. onto the results page the recipient is looking at.
+        const search = this.handleSearch();
+        const generation = this.searchGeneration;
         try {
-            // handleSearch() reports its own transport/API errors through
-            // _activeMessagePage(), i.e. onto the results page the recipient is looking at.
-            await this.handleSearch();
+            await search;
             if (this.state.toConnections.length === 0 && this.state.fromConnections.length === 0) {
                 failure = this.t('errors.shareOriginNoConnections');
             }
@@ -3382,10 +3404,10 @@ export default class DianaWidget {
             console.error("Search after origin change failed:", error);
             failure = this.t('errors.shareOriginSearchFailed');
         } finally {
-            if (token === this._originSearchToken) this._setResultsSkeletonVisible(false);
+            if (generation === this.searchGeneration) this._setResultsSkeletonVisible(false);
         }
 
-        if (token !== this._originSearchToken) return;
+        if (generation !== this.searchGeneration) return;
 
         if (failure) {
             // Put the recipient back where they were: same departure point, same journey.

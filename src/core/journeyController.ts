@@ -434,6 +434,7 @@ export class JourneyController {
         if (input.defaultValue.trim() && query === input.defaultValue.trim()) return true;
 
         this.widget._activeLocationField = role;
+        const generation = this.widget.searchGeneration;
         let features: Suggestion[];
         try {
             const results = await this.widget.fetchSuggestions(query);
@@ -441,6 +442,7 @@ export class JourneyController {
         } catch (error) {
             return !(error as ApiError)?.isSessionExpired;
         }
+        if (generation !== this.widget.searchGeneration) return false;
         this.widget.lastQuery = query;
         this.widget.state.suggestions = features;
         this.widget.renderSuggestions(features.length > 0
@@ -475,7 +477,9 @@ export class JourneyController {
             useFlex: this.widget.state.useFlex,
         };
         const instant = journeyInstantUtc(date, time, this.widget.config.timezone);
+        const generation = this.widget.searchGeneration;
         const result = await this.request(search, instant, search.arriveBy);
+        if (generation !== this.widget.searchGeneration) return;
 
         let connections = this.prepare(result.connections);
         if (search.arriveBy) connections = filterArriveByWindow(connections, instant);
@@ -607,8 +611,10 @@ export class JourneyController {
             button.disabled = true;
             button.classList.add('loading');
         }
+        const generation = widget.searchGeneration;
         try {
             const result = await this.request(search, query.instant, query.isArrival);
+            if (generation !== widget.searchGeneration) return;
             const incoming = this.prepare(result.connections);
             const selected = state.selectedToConnection;
             const {merged, added} = mergeConnections(state.toConnections, incoming);
@@ -627,7 +633,7 @@ export class JourneyController {
             }
         } catch (error) {
             const apiError = error as ApiError;
-            if (apiError.isSessionExpired) return;
+            if (generation !== widget.searchGeneration || apiError.isSessionExpired) return;
             const code = (apiError.body as {code?: string} | undefined)?.code;
             if (!code || !NO_CONNECTION_CODES.has(String(code))) console.error('Journey paging failed:', error);
             noMore();
