@@ -214,6 +214,22 @@ test.describe('late suggestions', () => {
         await expect(page.locator('.input-container.is-loading')).toHaveCount(0);
     });
 
+    test('places arriving while the search runs do not open the list', async ({ diana, page }) => {
+        test.fail(true, 'the list opens over the form while the connections load');
+        const release = holdBack(diana, 'Halls');
+        const answerSearch = diana.delay('connections');
+        await diana.mount({ ...activityConfig, overrideUserStartLocation: 'Linz Hbf', overrideUserStartLocationType: 'station' });
+        await diana.origin.fill('Halls');
+        await lookedUp(diana, 'Halls');
+        await diana.searchButton.click();
+        await expect(diana.searchButton).toBeDisabled();
+        release();
+        await arrive(diana);
+        await expect(page.locator('#suggestions')).toBeHidden();
+        answerSearch();
+        await expect(diana.results).toBeVisible();
+    });
+
     test('places for the start do not show up under the destination', async ({ diana, page }) => {
         test.fail(true, 'the list opens under the field that has the focus');
         const release = holdBack(diana, 'Halls');
