@@ -53,16 +53,22 @@ window.dianaActivityConfig = {
 
 ### 3. Handle token expiry (recommended)
 
-Tokens expire after a while. Provide a callback that fetches a fresh one from your server so users never see an error:
+Tokens expire after a while. Add a callback to the config object from step 2 that fetches a fresh one from your server, so users never see an error:
 
 ```javascript
-window.dianaActivityConfig.onApiTokenExpired = async () => {
-  const res = await fetch("/api/get-new-diana-token");
-  return (await res.json()).accessToken;
+window.dianaActivityConfig = {
+  // ... the options from step 2
+  apiToken: "ACCESS_TOKEN_FROM_YOUR_SERVER",
+  onApiTokenExpired: async () => {
+    const res = await fetch("/api/get-new-diana-token"); // an endpoint on your server
+    return (await res.json()).accessToken;
+  }
 };
 ```
 
-Without it, users see a "session expired, please reload" message.
+The widget reads the config once, when it is created: a callback added after `new window.DianaWidget(...)` is ignored.
+
+Without the callback, users see a "session expired, please reload" message.
 
 ## Versions
 
