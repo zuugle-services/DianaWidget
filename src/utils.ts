@@ -179,6 +179,7 @@ export function getApiErrorTranslationKey(errorCode: string | number): string {
         5001: 'errors.api.sharedLinkInvalid',
         5002: 'errors.api.internalError',
         6001: 'errors.api.monthlyQuotaExceeded',
+        6002: 'errors.api.yearlyQuotaExceeded',
         // /journey (journey mode)
         8001: 'journeyMode.errors.invalidCoordinates',
         8002: 'journeyMode.errors.fromNotFound',

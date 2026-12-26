@@ -6,6 +6,7 @@ import { DateTime } from 'luxon';
 import translations from '../translations';
 import { convertLocalTimeToUTC } from '../datetimeUtils';
 import {
+    DEFAULT_TIMEZONE,
     TIME_CONFIG_FIELDS,
     REQUIRED_CONFIG_FIELDS,
     JOURNEY_REQUIRED_CONFIG_FIELDS,
@@ -90,8 +91,8 @@ export function validateConfig(config: WidgetConfig): ValidationResult {
 
     // Validate timezone
     if (!DateTime.local().setZone(config.timezone).isValid) {
-        errors.push(`Invalid timezone '${config.timezone}'. Error: ${DateTime.local().setZone(config.timezone).invalidReason}`);
-        config.timezone = 'Europe/Vienna';
+        console.warn(`Invalid timezone '${config.timezone}', falling back to ${DEFAULT_TIMEZONE}`);
+        config.timezone = DEFAULT_TIMEZONE;
     }
 
     // Validate location types
@@ -221,9 +222,12 @@ function validateUserStartLocation(config: WidgetConfig, errors: string[]): void
     if (config.overrideUserStartLocation && !isValidLocationType(config.overrideUserStartLocationType)) {
         errors.push(`Invalid or missing overrideUserStartLocationType '${config.overrideUserStartLocationType}'.`);
     } else if (config.overrideUserStartLocation && isCoordinateLocationType(config.overrideUserStartLocationType)) {
-        const coordsRegex = /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/;
+        const coordsRegex = /^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/;
         if (!coordsRegex.test(config.overrideUserStartLocation)) {
             errors.push(`Invalid coordinate format for overrideUserStartLocation: '${config.overrideUserStartLocation}'. Expected "lat,lon".`);
+        } else if (typeof config.overrideUserStartLocation === 'string') {
+            // "47.7262, 13.0421" is fine to write; the API gets it without spaces.
+            config.overrideUserStartLocation = config.overrideUserStartLocation.replace(/\s+/g, '');
         }
     }
 

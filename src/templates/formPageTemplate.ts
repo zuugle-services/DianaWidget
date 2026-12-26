@@ -2,6 +2,7 @@ import { getWidgetHeaderHTML } from './partials/_widgetHeader';
 import { getMenuDropdownHTML } from './partials/_menuDropdown';
 import { firstNonBlank, resolveActivityName } from '../utils';
 import { getDateFieldMode } from '../core/dateSelection';
+import { escapeHtml } from '../core/legInfo';
 
 /**
  * Generates the HTML for the form page.
@@ -27,10 +28,10 @@ export function getFormPageTemplateHTML(args) {
             <p id="dateError" class="field-error" role="alert" hidden></p>
           </div>`;
 
-    const destinationName = firstNonBlank(config.destinationInputName, config.activityName, config.activityStartLocationDisplayName, config.activityStartLocation) ?? '';
+    const destinationName = escapeHtml(firstNonBlank(config.destinationInputName, config.activityName, config.activityStartLocationDisplayName, config.activityStartLocation));
 
     const menuDropdownHTML = getMenuDropdownHTML({t, dropdownId: 'formMenuDropdown', isShareDisabled: true});
-    const headerHTML = getWidgetHeaderHTML({t, title: resolveActivityName(config) ?? '', menuDropdownHTML});
+    const headerHTML = getWidgetHeaderHTML({t, title: escapeHtml(resolveActivityName(config)), menuDropdownHTML});
 
     return `
       <div id="formPage" class="modal-page active">
@@ -76,7 +77,7 @@ export function getFormPageTemplateHTML(args) {
             <button type="submit" class="btn apply-btn" id="searchBtn"><span class="btn-label">${t('search')}</span></button>
           </div>
         </form>
-        <div class="widget-footer"><a href="https://zuugle-services.com" target="_new">powered by Zuugle Services</a></div>
+        <div class="widget-footer"><a href="https://zuugle-services.com" target="_new" rel="noopener noreferrer">powered by Zuugle Services</a></div>
       </div>
     `;
 }

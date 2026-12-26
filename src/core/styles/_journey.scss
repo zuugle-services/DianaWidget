@@ -97,6 +97,8 @@
 /* Time: depart / arrive switch and the time field on one row. */
 .journey-time-row {
   display: flex;
+  /* The time field moves below the switch when the longer words need the width. */
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -108,7 +110,6 @@
   display: flex;
   flex: 1 1 auto;
   gap: 3px;
-  min-width: 0;
   padding: 3px;
 }
 
@@ -122,7 +123,7 @@
   font-family: inherit;
   font-size: 15px;
   min-height: 38px;
-  min-width: 0;
+  min-width: max-content;
   overflow: hidden;
   padding: 0 8px;
   text-overflow: ellipsis;

@@ -138,6 +138,8 @@ export function applySharedActivityToConfig(activity: ActivityObject, share: Sha
     if (durationDays > 1) {
         config.multiday = true;
         config.activityDurationDaysFixed = durationDays;
+        // A tour configured without a duration is searched, and so shared, with 0 minutes.
+        if (activity.duration_minutes === 0) config.activityDurationMinutes = undefined;
     } else {
         config.multiday = false;
         // Must be cleared, otherwise a fixed duration left over from the host page's own
@@ -179,6 +181,20 @@ export function buildShareUrl(prefix: string, shareId: string): string {
         // Fallback for string manipulation if URL parsing fails
         const separator = prefix.includes('?') ? '&' : '?';
         return `${prefix}${separator}diana-share=${encodeURIComponent(shareId)}`;
+    }
+}
+
+/**
+ * The prefix as the API stores it, which has to be a complete URL. A relative prefix is resolved
+ * the way buildShareUrl() reads it (from the root of the site), so it names the page the link opens.
+ */
+export function absoluteShareUrlPrefix(prefix: string, pageUrl: string): string {
+    if (/^https?:\/\//i.test(prefix)) return prefix;
+    try {
+        const url = new URL(prefix, 'http://localhost');
+        return new URL(url.pathname + url.search + url.hash, pageUrl).toString();
+    } catch {
+        return prefix;
     }
 }
 

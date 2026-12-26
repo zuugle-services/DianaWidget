@@ -15,6 +15,8 @@ export class PageManager {
     contentPage: HTMLElement | null;
     /** Currently active main page (form or results) */
     activePage: HTMLElement | null;
+    /** The guest has worked in the widget, so a page change may move the focus. */
+    private usedByGuest = false;
 
     /**
      * Initializes the PageManager.
@@ -34,6 +36,7 @@ export class PageManager {
         this.innerContainer = innerContainerElement;
         this.contentPage = contentPageElement;
         this.activePage = null;
+        this.innerContainer?.addEventListener('focusin', () => { this.usedByGuest = true; });
 
         if (!this.formPage || !this.resultsPage || !this.innerContainer || !this.contentPage) {
             console.error("PageManager: One or more page elements are missing. Navigation might not work correctly.");
@@ -61,7 +64,21 @@ export class PageManager {
         if (replacesVisiblePage) {
             void page.offsetWidth; // Restart the animation if the same direction is used twice.
             page.classList.add(`page-enter-${direction}`);
+            this._takeFocus(page);
         }
+    }
+
+    /**
+     * The control that led here is hidden now. Keyboard and screen-reader users go on from the top
+     * of the new page instead of the top of the host page. Focus elsewhere on the host page stays.
+     */
+    private _takeFocus(page: HTMLElement): void {
+        const root = page.getRootNode();
+        const active = document.activeElement;
+        const focusIsElsewhere = active && active !== document.body && !(root instanceof ShadowRoot && active === root.host);
+        if (!this.usedByGuest || focusIsElsewhere) return;
+        page.tabIndex = -1;
+        page.focus({preventScroll: true});
     }
 
     /**

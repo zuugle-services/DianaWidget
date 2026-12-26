@@ -16,6 +16,7 @@ This is the detailed reference for the Diana GreenConnect widget. For a quick st
 * [Hiding the widget when no date is left](#hiding-the-widget-when-no-date-is-left)
 * [A-to-B journey mode](#a-to-b-journey-mode)
 * [Token Expiration and Refresh](#token-expiration-and-refresh)
+* [Content Security Policy](#content-security-policy)
 * [Styling & Theming](#styling--theming)
 * [Architecture](#architecture)
 * [TypeScript Types](#typescript-types)
@@ -82,79 +83,87 @@ To use the Diana GreenConnect, you need to obtain API credentials which are used
 * **Backend Logic**: Your website's backend (server-side code, e.g., PHP, Node.js, Python) is responsible for using the `Client ID` and `Client Secret` to request an **Access Token** from the Zuugle Services OAuth 2.0 endpoint.
    * This is typically done using the "Client Credentials" grant type.
 
-Here's an example of how you might fetch the access token using PHP. This assumes you have a file named `oauth2_functions.php` (containing the `getDianaAccessToken` function) and a `client_id_secret.php` file (defining `CLIENT_ID` and `CLIENT_SECRET`).
+Here's an example in PHP. It uses three files in one folder:
 
-```php
-<?php
-// Ensure you have error reporting for debugging, remove for production
-error_reporting(E_ALL);
-ini_set("display_errors", 1);
-
-// Include the necessary files
-// oauth2_functions.php should contain the getDianaAccessToken function
-require_once 'oauth2_functions.php';
-// client_id_secret.php should define CLIENT_ID and CLIENT_SECRET constants
-require_once 'client_id_secret.php';
-
-// Define the token URL (can be overridden if necessary)
-$tokenUrl = "https://api.zuugle-services.net/o/token/";
-
-// Call the function to get the token data
-$tokenData = getDianaAccessToken(CLIENT_ID, CLIENT_SECRET, $tokenUrl);
-
-if ($tokenData && isset($tokenData['access_token'])) {
-    $accessToken = $tokenData['access_token'];
-    // Now you have the access token.
-    // You would typically pass this token to your frontend/JavaScript.
-    // For example, if you're rendering an HTML page with PHP:
-    // echo "<script>window.dianaActivityConfig.apiToken = '" . htmlspecialchars($accessToken) . "';</script>";
-    // Or, if serving an HTML file, you might replace a placeholder.
-
-    // For demonstration, let's just print it (DO NOT do this in production directly on a page)
-    // echo "Access Token: " . htmlspecialchars($accessToken);
-
-} else {
-    // Handle the error: token was not obtained
-    error_log("Failed to obtain Diana Access Token.");
-    // Inform the user or take appropriate action
-    // echo "Error: Could not retrieve access token.";
-}
-
-?>
-```
-
-**Important Security Note:** The `client_id_secret.php` file should define your `CLIENT_ID` and `CLIENT_SECRET` like this and be kept secure on your server:
+* `oauth2_functions.php` contains the `getDianaAccessToken` function. Copy it from the root of this repository
+  ([oauth2_functions.php](../oauth2_functions.php)). It needs PHP's cURL extension.
+* `client_id_secret.php` holds your credentials. Create it yourself:
 
 ```php
 <?php
 // client_id_secret.php
 define("CLIENT_ID", "YOUR_ACTUAL_CLIENT_ID");
 define("CLIENT_SECRET", "YOUR_ACTUAL_CLIENT_SECRET");
-?>
 ```
 
-Ensure this file is not publicly accessible via the web.
+* The page that shows the widget, see the next step.
+
+**Important Security Note:** Keep `client_id_secret.php` secure on your server and make sure its contents are not publicly accessible via the web. If you store it outside the web root, adjust the path in the page below.
+
+`getDianaAccessToken` has a fourth parameter, `$dev_mode`, which switches off the check of the server's certificate. It is meant for a local test server only: leave it out (it is `false` by default), because the call sends your client secret.
+
+If you write values of your own into the config from PHP (a tour name, coordinates from your database), write each one the way the token is written in the page below, with `json_encode($value, JSON_HEX_TAG)`, never between quotes by hand.
 
 ### 3. Configure the Widget with the Access Token
 
 * **Pass Token to Widget**: Once your server obtains an Access Token, it should then pass this token to the DianaWidget when it's initialized on your webpage.
-* **Widget Configuration**: The Access Token is provided to the widget via the `apiToken` property in the `window.dianaActivityConfig` object.
+* **Widget Configuration**: The Access Token is provided to the widget via the `apiToken` property of the config object. The widget reads the config once, when it is created, so the token has to be in it before `new window.DianaWidget(...)`.
 
-```html
-<script>
-// This accessToken is securely fetched by your server and then passed to the client.
-// For example, if using PHP to embed it:
-const accessTokenFromServer = "<?php echo htmlspecialchars($php_generated_access_token); ?>";
+The complete page, for example `index.php`:
 
-window.dianaActivityConfig = {
-  activityName: "Skiing in Alps",
-  // ... other required config (see Configuration section)
-  apiToken: accessTokenFromServer, // The token obtained by your server
-  // ... optional config (see Configuration section)
-};
-</script>
-<script src="dist/DianaWidget.bundle.js"></script>
+```php
+<?php
+require_once __DIR__ . '/oauth2_functions.php'; // getDianaAccessToken()
+require_once __DIR__ . '/client_id_secret.php'; // CLIENT_ID and CLIENT_SECRET
+
+// Returns null (and writes the reason to the PHP error log) when no token could be obtained.
+$tokenData = getDianaAccessToken(CLIENT_ID, CLIENT_SECRET, "https://api.zuugle-services.net/o/token/");
+$accessToken = $tokenData['access_token'] ?? null;
+
+// The page carries a token: no proxy or CDN may keep a copy of it.
+header('Cache-Control: private, no-store');
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting there</title>
+</head>
+<body>
+<?php if ($accessToken === null): ?>
+  <p>The journey planner is not available at the moment.</p>
+<?php else: ?>
+  <div id="dianaWidgetContainer"></div>
+
+  <script>
+  window.dianaActivityConfig = {
+    activityName: "Hiking Trip",
+    activityStartLocation: "47.7262, 13.0421",
+    activityStartLocationType: "coordinates",
+    activityEndLocation: "47.7048, 13.0387",
+    activityEndLocationType: "coordinates",
+    activityEarliestStartTime: "09:00",
+    activityLatestStartTime: "12:00",
+    activityEarliestEndTime: "15:00",
+    activityLatestEndTime: "18:00",
+    activityDurationMinutes: 240,
+    // The token obtained by your server, written as a JavaScript string
+    apiToken: <?php echo json_encode($accessToken, JSON_HEX_TAG); ?>,
+    // ... optional config (see Configuration section)
+  };
+  </script>
+  <script src="https://diana.zuugle-services.net/dist/DianaWidget.bundle.js"></script>
+  <script>
+    new window.DianaWidget(window.dianaActivityConfig, "dianaWidgetContainer");
+  </script>
+<?php endif; ?>
+</body>
+</html>
 ```
+
+The token expires after a while. To refresh it without a page reload, add `onApiTokenExpired` to the config, see
+[Token Expiration and Refresh](#token-expiration-and-refresh).
 
 **In summary:** The `Client Secret` is used by your server to get an `Access Token`. This `Access Token` is then safely passed to the client-side widget. This ensures your `Client Secret` remains secure.
 
@@ -167,6 +176,7 @@ npm run dev       # Development build in watch mode
 npm run build     # Create production bundle
 npm run analyze   # Analyze bundle size
 npm test          # Run unit tests
+npm run test:e2e  # Browser tests of the production bundle (build first; see e2e/README.md)
 npm run lint      # Run ESLint
 npm run typecheck # TypeScript type check
 npm run check     # Everything CI runs: lint, types, tests, production build
@@ -176,40 +186,45 @@ npm run check     # Everything CI runs: lint, types, tests, production build
 
 1.  **Diana GreenConnect Widget Initialization**
 
-Configure through `window.dianaActivityConfig` in host page:
+Configure through `window.dianaActivityConfig` in the host page, place a `div` where the widget should render, load
+the bundle and create the widget:
 
 ```html
-<script>
-window.dianaActivityConfig = {
- activityName: "Skiing in Alps",
- activityStartLocation: "47.422, 10.984", // Example coordinates
- activityStartLocationType: "coordinates",
- activityEndLocation: "Alpine Peak",
- activityEndLocationType: "address",
- activityEarliestStartTime: "09:00",
- activityLatestStartTime: "12:00",
- activityEarliestEndTime: "15:00",
- activityLatestEndTime: "17:00",
- activityDurationMinutes: "180",
- // This token is securely fetched by your server and then passed to the client.
- apiToken: "YOUR_SERVER_GENERATED_ACCESS_TOKEN",
- // ... other optional config
-};
-</script>
-<script src="dist/DianaWidget.bundle.js"></script>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Getting there</title>
+</head>
+<body>
+  <div id="dianaWidgetContainer"></div>
+
+  <script>
+  window.dianaActivityConfig = {
+    activityName: "Skiing in Alps",
+    activityStartLocation: "47.422, 10.984", // Example coordinates
+    activityStartLocationType: "coordinates",
+    activityEndLocation: "Alpine Peak",
+    activityEndLocationType: "address",
+    activityEarliestStartTime: "09:00",
+    activityLatestStartTime: "12:00",
+    activityEarliestEndTime: "15:00",
+    activityLatestEndTime: "17:00",
+    activityDurationMinutes: "180",
+    // This token is securely fetched by your server and then passed to the client.
+    apiToken: "YOUR_SERVER_GENERATED_ACCESS_TOKEN",
+    // ... other optional config
+  };
+  </script>
+  <script src="https://diana.zuugle-services.net/dist/DianaWidget.bundle.js"></script>
+  <script>
+    new window.DianaWidget(window.dianaActivityConfig, "dianaWidgetContainer");
+  </script>
+</body>
+</html>
 ```
 
-Place a `div` with the ID `dianaWidgetContainer` (or a custom ID passed to the constructor) where you want the widget to render:
-
-```html
-<div id="dianaWidgetContainer"></div>
-```
-
-The widget is instantiated like so (typically after the config and bundle script):
-
-```javascript
-new window.DianaWidget(window.dianaActivityConfig, "dianaWidgetContainer");
-```
+To try your own build from a page in the root of this repository, load `dist/DianaWidget.bundle.js` instead.
 
 If you use a custom container ID, ensure you pass it as the second argument to the `DianaWidget` constructor.
 
@@ -329,7 +344,7 @@ These fields must be provided in the configuration object for the widget to init
 
 | Option                      | Type          | Description                                                                                                                   | Example                                   |
 |:----------------------------|:--------------|:------------------------------------------------------------------------------------------------------------------------------|:------------------------------------------|
-| `activityName`              | String        | Name of the activity displayed in the widget header.                                                                          | `"Hiking Trip"`                           |
+| `activityName`              | String        | Name of the activity. Sent with every search (the API rejects a search without it) and shown in the widget header and as the destination in the form (unless `destinationInputName` is set). | `"Hiking Trip"`                           |
 | `activityStartLocation`     | String        | Coordinates (`lat,lon`) or address string for the activity start location.                                                    | `"47.72620173410345, 13.042174020936743"` |
 | `activityStartLocationType` | String        | Type of the start location. Valid types: `"coordinates"`, `"coord"`, `"coords"`, `"address"`, `"station"`.                    | `"coordinates"`                           |
 | `activityEndLocation`       | String        | Coordinates (`lat,lon`) or address string for the activity end location.                                                      | `"47.70487271915757, 13.038710343883247"` |
@@ -363,8 +378,8 @@ In journey mode (`mode: 'journey'`) none of these fields are required, only `api
 | `language`                         | String           | `"EN"`                              | Language for the widget UI. Supported values: `"EN"`, `"DE"`, `"FR"`, `"IT"`, `"TH"`, or `"ES"`. Case-insensitive (both `"en"` and `"EN"` work). Falls back to `EN` if an unsupported language is provided.                                              | `"DE"` or `"de"`                                  |
 | `cacheUserStartLocation`           | Boolean/Function | `true`                              | If `true`, the user's last entered start location (address and coordinates) will be cached in the browser's localStorage. Can also be a callback function that returns a boolean value to dynamically determine if caching should be enabled.            | `false` or `() => shouldCache()`                  |
 | `userStartLocationCacheTTLMinutes` | Number           | `15`                                | Time in minutes for how long the cached user start location remains valid. After this period, the cached value is ignored.                                                                                                                               | `120` (for 2 hours)                               |
-| `overrideUserStartLocation`        | String           | `null`                              | A specific start location (address string or "latitude,longitude" string) to pre-fill the origin input. This value bypasses any cached location.                                                                                                         | `"Vienna Central Station"` or `"48.2082,16.3738"` |
-| `overrideUserStartLocationType`    | String           | `null`                              | Specifies the type of `overrideUserStartLocation`. Must be `"address"` or `"coordinates"` (or `"coord"`, `"coords"`). Required if `overrideUserStartLocation` is set.                                                                                    | `"address"` or `"coordinates"`                    |
+| `overrideUserStartLocation`        | String           | `null`                              | A specific start location (address, station name or "latitude,longitude" string) to pre-fill the origin input. This value bypasses any cached location.                                                                                                         | `"Vienna Central Station"` or `"48.2082,16.3738"` |
+| `overrideUserStartLocationType`    | String           | `null`                              | Specifies the type of `overrideUserStartLocation`. Must be `"address"`, `"station"` or `"coordinates"` (or `"coord"`, `"coords"`). Required if `overrideUserStartLocation` is set.                                                                                    | `"address"`, `"station"` or `"coordinates"`       |
 | `disableUserStartLocationField`    | Boolean          | `false`                             | If `true`, disables (locks) the user start location input field when `overrideUserStartLocation` is set. If `false`, the field shows the default value but remains editable. Only effective when `overrideUserStartLocation` is provided.                | `true`                                            |
 | `overrideUserStartLocationDisplayName` | String | `null` | Text shown in the origin field for `overrideUserStartLocation` (e.g. a station's full name, or a place name for coordinates). The search still sends the override value and type until the user types something else. | `"Linz Hauptbahnhof"` |
 | `overrideUserDestinationLocation` | String | `null` | Journey mode only. Prefills the destination (last point): an address, station name or `"lat,lon"`. Wins over a remembered destination. | `"47.5622,13.6487"` |
@@ -702,6 +717,29 @@ const dianaWidgetInstance = new window.DianaWidget(window.dianaActivityConfig, "
 ```
 
 By implementing the `onApiTokenExpired` callback, you provide the best possible user experience, while the widget's built-in fallback ensures a safe and user-friendly alternative for all scenarios.
+
+## Content Security Policy
+
+If your site sends a `Content-Security-Policy` header, the widget needs these sources:
+
+| Directive     | Source                              | Needed for |
+|:--------------|:------------------------------------|:-----------|
+| `script-src`  | `https://diana.zuugle-services.net` | The hosted bundle. Your own host instead if you serve the bundle yourself. |
+| `style-src`   | `'unsafe-inline'`                   | The widget creates `<style>` elements and uses `style` attributes in its markup. |
+| `font-src`    | `data:`                             | The fallback font, which is part of the bundle. Only used when your page defines no font of its own. |
+| `img-src`     | `data:`                             | The icons of the date dropdown (`dateList` / `openingHours`). |
+| `connect-src` | `https://api.zuugle-services.net`   | The API requests. The host of `apiBaseUrl` instead if you set that option. |
+
+As a header (add what the rest of your page needs):
+
+```
+Content-Security-Policy: script-src 'self' https://diana.zuugle-services.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://api.zuugle-services.net
+```
+
+* The script that sets the config and calls `new window.DianaWidget(...)` is yours. If it is inline, as in the examples
+  here, `script-src` also has to allow it, with a nonce or hash of your own; or move it to a file on your site.
+* The widget has no nonce option: it cannot put a nonce on the styles it creates. Do not add a nonce or hash to
+  `style-src` either, because browsers then ignore `'unsafe-inline'` and block the widget's styles.
 
 ## Styling & Theming
 

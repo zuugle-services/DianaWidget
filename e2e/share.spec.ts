@@ -1,0 +1,168 @@
+import { activityConfig, activityObject, noConnectionsResponse, SHARE_ID, shareResponse, TODAY, TOMORROW } from './support/fixtures';
+import { expect, test } from './support/widget';
+
+const SHARED = { query: `?diana-share=${SHARE_ID}` };
+
+test.describe('sharing', () => {
+    test('the share menu item creates a link and copies it', async ({ diana, page, context }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: undefined }); });
+        await diana.mount({ ...activityConfig, shareURLPrefix: 'https://planner.example.org/trip?lang=en' });
+        await diana.search();
+        const menu = await diana.openMenu(diana.results);
+        await menu.getByText('Share').click();
+        await expect(page.locator('#resultsInfoContainer')).toHaveText('Share URL copied to clipboard!');
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://planner.example.org/trip?lang=en&diana-share=${SHARE_ID}`);
+        const created = diana.requests.find(({ endpoint }) => endpoint === 'share-create')!.request.postDataJSON();
+        expect(created).toMatchObject({ origin: 'Salzburg Hauptbahnhof', date: TODAY, to_connection_start_time: `${TODAY}T07:10:00Z` });
+    });
+
+    test('a shareURLPrefix without a host creates a link on this site', async ({ diana, page, context }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: undefined }); });
+        // Like the API: only a complete URL is accepted.
+        diana.mock('share-create', (request) => /^https?:\/\//.test(request.postDataJSON().shareURLPrefix)
+            ? { status: 201, body: { shareId: SHARE_ID } }
+            : { status: 400, body: { shareURLPrefix: ['Enter a valid URL.'] } });
+        await diana.mount({ ...activityConfig, shareURLPrefix: '/tour?lang=en' });
+        await diana.search();
+        const menu = await diana.openMenu(diana.results);
+        await menu.getByText('Share').click();
+        await expect(page.locator('#resultsInfoContainer')).toHaveText('Share URL copied to clipboard!');
+        const { origin } = new URL(page.url());
+        const created = diana.requests.find(({ endpoint }) => endpoint === 'share-create')!.request.postDataJSON();
+        expect(created.shareURLPrefix).toBe(`${origin}/tour?lang=en`);
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/tour?lang=en&diana-share=${SHARE_ID}`);
+    });
+
+    test('share: false disables the menu item', async ({ diana }) => {
+        await diana.mount({ ...activityConfig, share: false });
+        await diana.search();
+        const menu = await diana.openMenu(diana.results);
+        await expect(menu.locator('[data-action="share"]')).toHaveClass(/disabled/);
+    });
+});
+
+test.describe('opening a share link', () => {
+    test('shows a skeleton, then the shared journey, without the form', async ({ diana, page }) => {
+        const releaseShare = diana.delay('share');
+        const releaseConnections = diana.delay('connections');
+        diana.mock('share', async () => ({ body: shareResponse(TOMORROW) }));
+        await diana.mount({ ...activityConfig, activityName: 'Another Activity' }, SHARED);
+        await expect(page.locator('#resultsSkeleton')).toBeVisible();
+        releaseShare();
+        await expect(diana.form).toBeHidden();
+        releaseConnections();
+        await expect(page.locator('#resultsSkeleton')).toBeHidden();
+
+        const params = diana.lastRequest('connections').searchParams;
+        expect(params.get('share_id')).toBe(SHARE_ID);
+        expect(params.get('date')).toBe(TOMORROW);
+        await expect(diana.results.locator('.widget-header-heading')).toHaveText('Ice Cave Hike');
+        await expect(page.locator('#shareInfoBanner')).toContainText('Untersberg Valley Station');
+        await expect(page.locator('#shareInfoBanner')).toContainText('Salzburg Hauptbahnhof');
+        // The shared return trip, not the one the API recommends.
+        await expect(page.locator('#bottomSlider .active-time')).toContainText('16:20');
+    });
+
+    test('shareMode is passed on', async ({ diana }) => {
+        await diana.mount({ ...activityConfig, shareMode: 'consumer' }, SHARED);
+        await expect(diana.outbound).toContainText('To Activity');
+        expect(diana.lastRequest('connections').searchParams.get('share_mode')).toBe('consumer');
+    });
+
+    test('a tour of several days without a duration opens as it was shared', async ({ diana, page }) => {
+        // The widget sends 0 minutes for a tour without a duration, and the API returns it as it is.
+        const activity = { ...activityObject(TODAY, TOMORROW), name: 'Hut to Hut Trek', duration_minutes: 0, duration_days: 2 };
+        diana.mock('share', () => ({ body: shareResponse(TODAY, { dateEnd: TOMORROW, activity }) }));
+        await diana.mount({ ...activityConfig, activityName: 'Another Activity', activityDurationMinutes: 90 }, SHARED);
+        await expect(diana.results.locator('.widget-header-heading')).toHaveText('Hut to Hut Trek');
+        await expect(page.locator('#topSlider button[data-index]')).toHaveCount(3);
+        const params = diana.lastRequest('connections').searchParams;
+        expect(params.get('share_id')).toBe(SHARE_ID);
+        expect(params.get('date')).toBe(TODAY);
+        expect(params.get('activity_duration_days')).toBe('2');
+        expect(params.get('activity_duration_minutes')).toBe('0');
+    });
+
+    test('the departure point can be changed and falls back when nothing is found', async ({ diana, page }) => {
+        diana.expectConsoleErrors(/Widget Error/);
+        await diana.mount(activityConfig, SHARED);
+        await page.getByRole('button', { name: 'Change' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Change departure point' });
+        await expect(dialog).toBeVisible();
+        await dialog.locator('#shareOriginInput').fill('Hallein Bahn');
+        await dialog.getByRole('option').first().click();
+        await expect(dialog).toBeHidden();
+        await expect(page.locator('.share-origin-current-value')).toHaveText('Hallein Bahnhof');
+        await expect(diana.outbound).toContainText('Hallein Bahnhof');
+
+        diana.mock('connections', () => ({ body: noConnectionsResponse(TODAY) }));
+        await page.getByRole('button', { name: 'Change' }).click();
+        await dialog.locator('#shareOriginInput').fill('Hallstatt');
+        await dialog.getByRole('option').first().click();
+        await expect(diana.resultsError).toContainText('The previous journey is still shown.');
+        await expect(page.locator('.share-origin-current-value')).toHaveText('Hallein Bahnhof');
+        await expect(diana.outbound).toContainText('08:10');
+    });
+
+    for (const { name, reply } of [
+        { name: 'is refused by the API', reply: { status: 404, body: { error: 'No connections found.', code: '2027' } } },
+        { name: 'times out', reply: { status: 504, body: '<html><body>Gateway Timeout</body></html>' } },
+    ]) {
+        test(`the departure point falls back when the new search ${name}`, async ({ diana, page }) => {
+            diana.expectConsoleErrors(/Search error/, /Widget Error/, /Failed to load resource/);
+            await diana.mount(activityConfig, SHARED);
+            await page.locator('#topSlider button[data-index="2"]').click();
+            await expect(diana.outbound).toContainText('09:10');
+
+            diana.mock('connections', () => reply);
+            await page.getByRole('button', { name: 'Change' }).click();
+            const dialog = page.getByRole('dialog', { name: 'Change departure point' });
+            await dialog.locator('#shareOriginInput').fill('Hallstatt');
+            await dialog.getByRole('option').first().click();
+            await expect(diana.resultsError).not.toBeEmpty();
+            await expect(page.locator('.share-origin-current-value')).toHaveText('Salzburg Hauptbahnhof');
+            await expect(diana.resultsError).toHaveText('No connections could be loaded from this departure point. The previous journey is still shown.');
+            await expect(diana.origin).toHaveAttribute('data-lat', '47.8131');
+            // The trip the recipient had picked, not the shared one again.
+            await expect(diana.outbound).toContainText('09:10');
+            await expect(page.locator('#topSlider button[data-index]')).toHaveCount(3);
+        });
+    }
+
+    test('a new departure point that fails after a failed first search shows the reason', async ({ diana, page }) => {
+        diana.expectConsoleErrors(/Search error/, /Widget Error/, /Failed to load resource/);
+        diana.mock('connections', () => ({ status: 500, body: { code: '3001' } }));
+        await diana.mount(activityConfig, SHARED);
+        await expect(diana.resultsError).toHaveText(/^Oops! Something went wrong on our end/);
+        await page.getByRole('button', { name: 'Change' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Change departure point' });
+        await dialog.locator('#shareOriginInput').fill('Hallstatt');
+        await dialog.getByRole('option').first().click();
+        await expect.poll(() => diana.requests.filter(({ endpoint }) => endpoint === 'connections').length).toBe(2);
+        await expect(page.locator('#resultsSkeleton')).toBeHidden();
+        await expect(diana.resultsError).toHaveText(/^Oops! Something went wrong on our end/);
+    });
+
+    test('a share for a past day opens the form with a note', async ({ diana, page }) => {
+        diana.mock('share', () => ({ body: shareResponse('2027-03-01') }));
+        await diana.mount(activityConfig, SHARED);
+        await expect(diana.form).toBeVisible();
+        await expect(page.locator('#infoContainer')).toContainText('for a date in the past');
+    });
+
+    test('a share without any connection says so on the results page', async ({ diana }) => {
+        diana.expectConsoleErrors(/Widget Error/);
+        diana.mock('connections', () => ({ body: noConnectionsResponse(TODAY) }));
+        await diana.mount(activityConfig, SHARED);
+        await expect(diana.resultsError).toHaveText(/no connections/);
+        await expect(diana.results).toBeVisible();
+    });
+
+    test('allowShareView: false ignores the link', async ({ diana }) => {
+        await diana.mount({ ...activityConfig, allowShareView: false }, SHARED);
+        await expect(diana.form).toBeVisible();
+        expect(diana.requests).toEqual([]);
+    });
+});

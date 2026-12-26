@@ -1,6 +1,6 @@
 /**
  * Generates the HTML for a reusable widget header.
- * @param {object} args - Arguments including t, title, showBackButton, backButtonId, menuDropdownHTML, and an optional titleId.
+ * @param {object} args - Arguments including t, title (inserted as HTML, so escaped by the caller), showBackButton, backButtonId, menuDropdownHTML, and an optional titleId.
  * @returns {string} HTML string for the widget header.
  */
 export function getWidgetHeaderHTML(args) {
@@ -23,7 +23,7 @@ export function getWidgetHeaderHTML(args) {
             </div>
             <div ${titleIdAttr} class="widget-header-heading">${title ?? ''}</div>
             <div class="widget-header-button">
-                <button class="menu-btn-dots" aria-label="${t('ariaLabels.menuButton')}">
+                <button class="menu-btn-dots" aria-label="${t('ariaLabels.menuButton')}" aria-expanded="false">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
                 </button>
                 ${menuDropdownHTML}

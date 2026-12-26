@@ -92,6 +92,24 @@ describe('journey mode config validation', () => {
         expect(errors.some(e => e.includes('Invalid coordinate format for overrideUserDestinationLocation'))).toBe(true);
     });
 
+    // Without a display name the value is what the visitor reads in the field: "47.7262, 13.0421" worked
+    // before spaces around the comma were allowed, and must keep its look.
+    it.each(['47.7262, 13.0421', '47.7262 ,13.0421', ' 47.7262 , 13.0421 '])('accepts the destination coordinates %j and shows them as written', (value) => {
+        const {errors, config} = validateConfig(journeyConfig({overrideUserDestinationLocation: value, overrideUserDestinationLocationType: 'coordinates'}));
+        expect(errors).toEqual([]);
+        expect(config.overrideUserDestinationLocation).toBe(value);
+    });
+
+    it.each(['47.7262', '47.7262 13.0421', '47. 7262,13.0421', '47.7262,13.0421,5'])('still rejects the destination coordinates %j', (value) => {
+        const {errors} = validateConfig(journeyConfig({overrideUserDestinationLocation: value, overrideUserDestinationLocationType: 'coordinates'}));
+        expect(errors).toEqual([expect.stringContaining('Expected "lat,lon"')]);
+    });
+
+    it('does not touch the spaces of a destination that is an address', () => {
+        const {config} = validateConfig(journeyConfig({overrideUserDestinationLocation: 'Markt 1, Hallstatt', overrideUserDestinationLocationType: 'address'}));
+        expect(config.overrideUserDestinationLocation).toBe('Markt 1, Hallstatt');
+    });
+
     it('rejects both ends locked to the same place', () => {
         const {errors} = validateConfig(journeyConfig({
             overrideUserStartLocation: 'Linz Hbf', overrideUserStartLocationType: 'station', disableUserStartLocationField: true,

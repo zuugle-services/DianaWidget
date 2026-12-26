@@ -15,7 +15,7 @@ export function getResultsPageTemplateHTML(args) {
 
     // Journey mode has no activity to share: a share link replays an activity search.
     const journey = isJourneyMode(config);
-    const title = journey ? escapeHtml(resolveJourneyTitle(config, t('journeyMode.title'))) : resolveActivityName(config) ?? '';
+    const title = escapeHtml(journey ? resolveJourneyTitle(config, t('journeyMode.title')) : resolveActivityName(config));
     const menuDropdownHTML = getMenuDropdownHTML({t, dropdownId: 'resultsMenuDropdown', isShareDisabled: !config.share || journey});
     const headerHTML = getWidgetHeaderHTML({t, title, showBackButton: true, backButtonId: 'backBtn', menuDropdownHTML});
     // Journey mode: which route and time the connections below are for (filled by JS).
@@ -75,7 +75,7 @@ export function getResultsPageTemplateHTML(args) {
             <div class="slider-wrapper slider-wrap-fixed">
                 <div class="slider" id="bottomSlider" role="group" aria-label="${t('ariaLabels.bottomSlider')}"></div>
             </div>
-            <div class="widget-footer"><a href="https://zuugle-services.com" target="_new">powered by Zuugle Services</a></div>
+            <div class="widget-footer"><a href="https://zuugle-services.com" target="_new" rel="noopener noreferrer">powered by Zuugle Services</a></div>
         </div>
       </div>
     `;

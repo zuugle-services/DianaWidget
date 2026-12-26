@@ -38,8 +38,10 @@ import {
 import { validateConfig } from './Validator';
 import { ConnectionRenderer } from './ConnectionRenderer';
 import { getTransportIcon } from './transportIcons';
+import { safeHttpUrl } from './legInfo';
 import {
     applySharedActivityToConfig,
+    absoluteShareUrlPrefix,
     buildShareUrl,
     findSharedConnectionIndex,
     isValidShareId,
@@ -51,7 +53,7 @@ import { buildDateSlots, globalActivityWindow, usesDateDropdown } from './dateWi
 import { initialJourneyDateTime, isJourneyMode, type JourneyEndpointRole } from './journeyMode';
 import { JourneyController } from './journeyController';
 
-import { ApiService } from '../services';
+import { ApiService, isNetworkFailure } from '../services';
 import { FALLBACK_FONT_STACK, registerFallbackFont } from './fontFallback';
 import type { ApiError, FetchOptions } from '../services';
 
@@ -173,6 +175,8 @@ export default class DianaWidget {
     CACHE_KEY_USER_START_LOCATION: string;
     state: WidgetState;
     loadingTextTimeout1: ReturnType<typeof setTimeout> | null;
+    /** The API token is no longer accepted; only reloading the page helps. */
+    sessionExpired = false;
     loadingTextTimeout2: ReturnType<typeof setTimeout> | null;
     dateField: DateField | null;
     pageManager: PageManager | null;
@@ -180,6 +184,8 @@ export default class DianaWidget {
     elements: WidgetElements;
     debouncedHandleAddressInput: (query: string) => void;
     lastQuery: string;
+    /** The newest text looked up for each address field, by the field's container. */
+    private fieldLookups = new WeakMap<Element, string>();
     private apiService: ApiService | null;
     private connectionRenderer: ConnectionRenderer | null;
 
@@ -205,10 +211,11 @@ export default class DianaWidget {
     private _lastSearchedOrigin: OriginValue | null;
 
     /**
-     * Incremented for every re-plan in share mode. A search whose token is stale lost the
-     * race to a newer one and must not paint or roll anything back.
+     * Counts the searches; going back to the form counts too. Whoever awaits an answer compares
+     * the number from before with this one: a different number means the guest has moved on, and
+     * the answer (or error) must not change state or page.
      */
-    private _originSearchToken: number;
+    searchGeneration: number;
 
     constructor(config: PartialWidgetConfig = {}, containerId: string = "dianaWidgetContainer") {
         // Initialize default config using imported constant
@@ -232,10 +239,11 @@ export default class DianaWidget {
         this.connectionRenderer = null;
         this._shareUrlCache = null;
         this._lastSearchedOrigin = null;
-        this._originSearchToken = 0;
+        this.searchGeneration = 0;
         this.journey = null;
         this._activeLocationField = 'origin';
-        this.debouncedHandleAddressInput = debounce((query: string) => this.handleAddressInput(query), ADDRESS_INPUT_DEBOUNCE_MS);
+        const lookUp = debounce((query: string, isCurrent: () => boolean) => this.handleAddressInput(query, isCurrent), ADDRESS_INPUT_DEBOUNCE_MS);
+        this.debouncedHandleAddressInput = (query) => lookUp(query, this._typingCheck(query));
         
         const validationResult = validateConfig(this.config);
         this.config = validationResult.config;
@@ -451,7 +459,7 @@ export default class DianaWidget {
         if (this.config.dev) {
             const errorMsg = `Configuration Errors:\n- ${errors.join('\n- ')}`;
             console.error("Diana GreenConnect Widget: " + errorMsg);
-            this._showFatalError("Widget Configuration Error", `<pre style="text-align: left; white-space: pre-wrap;">${errorMsg}</pre>`);
+            this._showFatalError("Widget Configuration Error", `<pre style="text-align: left; white-space: pre-wrap;">${this._escapeHtml(errorMsg)}</pre>`);
         } else {
             console.error(`Diana GreenConnect Widget: Configuration errors found. Showing fallback. Details: ${errors.join(', ')}`);
             this._showFallbackUI();
@@ -683,6 +691,8 @@ export default class DianaWidget {
                     originInput.setAttribute('data-lat', parts[0].trim());
                     originInput.setAttribute('data-lon', parts[1].trim());
                 }
+            } else {
+                originInput.setAttribute('data-location-type', this.config.overrideUserStartLocationType ?? 'address');
             }
             // A display name only changes what the field shows; the search keeps sending the
             // override itself (with its type) until the user types something else.
@@ -691,10 +701,9 @@ export default class DianaWidget {
                 originInput.value = displayName;
                 if (!isCoordinateLocationType(this.config.overrideUserStartLocationType)) {
                     originInput.setAttribute('data-location-value', this.config.overrideUserStartLocation);
-                    originInput.setAttribute('data-location-type', this.config.overrideUserStartLocationType ?? 'address');
                 }
             }
-            
+
             // Only disable the field if disableUserStartLocationField is true
             if (this.config.disableUserStartLocationField) {
                 originInput.disabled = true;
@@ -918,7 +927,6 @@ export default class DianaWidget {
         }
 
 
-        if (this.elements.searchBtn) this.elements.searchBtn.setAttribute('aria-label', this.t('ariaLabels.searchButton'));
         if (this.elements.backBtn) this.elements.backBtn.setAttribute('aria-label', this.t('ariaLabels.backButton'));
         if (this.elements.contentPageBackBtn) this.elements.contentPageBackBtn.setAttribute('aria-label', this.t('ariaLabels.backButton'));
 
@@ -976,6 +984,8 @@ export default class DianaWidget {
                 this.elements.originInput.value = '';
                 this.elements.originInput.removeAttribute("data-lat");
                 this.elements.originInput.removeAttribute("data-lon");
+                this.elements.originInput.removeAttribute("data-location-value");
+                this.elements.originInput.removeAttribute("data-location-type");
                 this._syncOriginInputButtons();
                 this.elements.originInput.focus();
                 this._showRecentOrigins();
@@ -1042,13 +1052,18 @@ export default class DianaWidget {
 
                     const isVisible = dropdown.style.display === 'block';
                     // Close all dropdowns first
-                    menuDropdowns.forEach(d => {
-                        if (d) d.style.display = 'none';
-                    });
+                    this._closeMenus();
                     // Toggle the clicked one
                     if (!isVisible) {
                         dropdown.style.display = 'block';
+                        button.setAttribute('aria-expanded', 'true');
                     }
+                });
+                button.parentElement?.addEventListener('keydown', (e) => {
+                    if (e.key !== 'Escape' || menuDropdowns[index]?.style.display !== 'block') return;
+                    e.stopPropagation();
+                    this._closeMenus();
+                    button.focus();
                 });
             }
         });
@@ -1072,9 +1087,7 @@ export default class DianaWidget {
                         }
                         // For external links (like imprint), don't prevent default - let them navigate normally
                         // Close all dropdowns
-                        menuDropdowns.forEach(d => {
-                            if (d) d.style.display = 'none';
-                        });
+                        this._closeMenus();
                     }
                 });
             }
@@ -1095,11 +1108,16 @@ export default class DianaWidget {
             }
             // Close menu dropdowns if click is outside
             const clickedInsideMenu = menuButtons.some(b => b && b.contains(target)) || menuDropdowns.some(d => d && d.style.display === 'block' && d.contains(target));
-            if (!clickedInsideMenu) {
-                menuDropdowns.forEach(d => {
-                    if (d) d.style.display = 'none';
-                });
-            }
+            if (!clickedInsideMenu) this._closeMenus();
+        });
+    }
+
+    _closeMenus(): void {
+        [this.elements.formMenuDropdown, this.elements.resultsMenuDropdown, this.elements.contentMenuDropdown].forEach(dropdown => {
+            if (dropdown) dropdown.style.display = 'none';
+        });
+        [this.elements.formPageMenuButton, this.elements.resultsPageMenuButton, this.elements.contentPageMenuButton].forEach(button => {
+            button?.setAttribute('aria-expanded', 'false');
         });
     }
 
@@ -1149,6 +1167,7 @@ export default class DianaWidget {
     }
 
     _handleSessionExpired(): void {
+        this.sessionExpired = true;
         // Disable UI elements to prevent further interaction
         const elementsToDisable = [
             this.elements.originInput,
@@ -1168,26 +1187,37 @@ export default class DianaWidget {
             }
         });
 
-        // Display a non-dismissible error message with a reload button
-        if (this.elements.formErrorContainer) {
-            const messageContainer = document.createElement('div');
-            messageContainer.className = 'session-expired-message';
+        // Shown on both pages: the session can expire on either, and the guest can still go back.
+        const containers = [this.elements.formErrorContainer, this.elements.resultsErrorContainer];
+        containers.forEach(container => {
+            if (!container) return;
+            container.replaceChildren(this._createSessionExpiredMessage());
+            container.style.display = 'block';
+            container.setAttribute('role', 'alert');
+        });
 
-            const messageText = document.createElement('span');
-            messageText.textContent = this.t('errors.sessionExpired');
-            messageContainer.appendChild(messageText);
-
-            const reloadButton = document.createElement('button');
-            reloadButton.textContent = this.t('reloadPage');
-            reloadButton.className = 'reload-button';
-            reloadButton.onclick = () => window.location.reload();
-            messageContainer.appendChild(reloadButton);
-
-            this.elements.formErrorContainer.innerHTML = ''; // Clear previous errors
-            this.elements.formErrorContainer.appendChild(messageContainer);
-            this.elements.formErrorContainer.style.display = 'block';
-            this.elements.formErrorContainer.setAttribute('role', 'alert');
+        // While a shared journey is still loading there are no pages yet, only the skeleton.
+        if (!containers.some(Boolean)) {
+            this._showFatalError(this.t('errors.shareLinkErrorTitle'), '<div class="session-expired-slot"></div>');
+            this.dianaWidgetRootContainer?.querySelector('.session-expired-slot')?.replaceChildren(this._createSessionExpiredMessage());
         }
+    }
+
+    _createSessionExpiredMessage(): HTMLElement {
+        const message = document.createElement('div');
+        message.className = 'session-expired-message';
+
+        const text = document.createElement('span');
+        text.textContent = this.t('errors.sessionExpired');
+        message.appendChild(text);
+
+        const reloadButton = document.createElement('button');
+        reloadButton.type = 'button';
+        reloadButton.textContent = this.t('reloadPage');
+        reloadButton.className = 'reload-button';
+        reloadButton.onclick = () => window.location.reload();
+        message.appendChild(reloadButton);
+        return message;
     }
 
     /**
@@ -1329,7 +1359,8 @@ export default class DianaWidget {
 
                 void this._handleOriginChangedInShareMode();
             } else {
-                throw new Error(this.t('errors.reverseGeocodeNoResults'));
+                const userMessage = this.t('errors.reverseGeocodeNoResults');
+                throw Object.assign(new Error(userMessage), {userMessage});
             }
         } catch (error) {
             if (error.isSessionExpired) return;
@@ -1338,10 +1369,10 @@ export default class DianaWidget {
             let errorMessage;
             if (error.body && typeof error.body === 'object' && error.body.code) {
                 errorMessage = this.t(getApiErrorTranslationKey(error.body.code));
-            } else if (error.message && error.message.toLowerCase().includes('failed to fetch')) {
+            } else if (isNetworkFailure(error)) {
                 errorMessage = !window.navigator.onLine ? this.t('errors.api.networkError') : this.t('errors.api.apiUnreachable');
             } else {
-                errorMessage = error.message || this.t('errors.reverseGeocodeFailed');
+                errorMessage = error.userMessage ?? this.t('errors.api.unknown');
             }
             this._showOriginLookupError(errorMessage);
         } finally {
@@ -1349,7 +1380,25 @@ export default class DianaWidget {
         }
     }
 
-    async handleAddressInput(query) {
+    /** Whether a field still holds this text, not yet matched to a place. */
+    _isStillTyped(input: HTMLInputElement | null, query: string): boolean {
+        return !!input && !input.hasAttribute('data-lat') && input.value.trim() === query;
+    }
+
+    /**
+     * Remembers what the visitor is typing and where. The returned check turns false once they
+     * have picked a place, changed or cleared the text, gone to another field or started a search.
+     */
+    _typingCheck(query: string): () => boolean {
+        const {input} = this._originSearchTarget();
+        const generation = this.searchGeneration;
+        return () => generation === this.searchGeneration
+            && this._originSearchTarget().input === input
+            && this._isStillTyped(input, query);
+    }
+
+    async handleAddressInput(query: string, isCurrent: () => boolean = this._typingCheck(query)): Promise<void> {
+        if (!isCurrent()) return;
         const fieldContainer = this._originSearchTarget().input?.closest('.input-container');
         if (query.length < 2) {
             this.lastQuery = query;
@@ -1365,9 +1414,10 @@ export default class DianaWidget {
         }
         this.lastQuery = query;
         fieldContainer?.classList.add('is-loading');
+        if (fieldContainer) this.fieldLookups.set(fieldContainer, query);
         try {
             const results = await this.fetchSuggestions(query);
-            if (query === this.lastQuery) {
+            if (query === this.lastQuery && isCurrent()) {
                 this.state.suggestions = (!results || !results.features || results.features.length === 0) ? [] : results.features;
                 // While a search is blocked on an unmatched origin, keep the "choose from the list" hint.
                 const hint = this._originSearchTarget().input?.getAttribute('aria-invalid') === 'true'
@@ -1376,14 +1426,15 @@ export default class DianaWidget {
                 this.renderSuggestions(this.state.suggestions.length > 0 ? hint : {text: this.t('noPlacesFound')});
             }
         } catch (error) {
-            if (query === this.lastQuery && !error.isSessionExpired) {
+            if (query === this.lastQuery && isCurrent() && !error.isSessionExpired) {
                 const errorMessage = error.userMessage ?? this.t('errors.suggestionError');
                 // Shown inside the dropdown, where the user is looking, rather than as a form banner.
                 this.state.suggestions = [];
                 this.renderSuggestions({text: errorMessage, isError: true});
             }
         } finally {
-            if (query === this.lastQuery) fieldContainer?.classList.remove('is-loading');
+            // Per field: typing in the other field must not leave this one loading.
+            if (fieldContainer && this.fieldLookups.get(fieldContainer) === query) fieldContainer.classList.remove('is-loading');
         }
     }
 
@@ -1496,6 +1547,7 @@ export default class DianaWidget {
         // A host-provided default origin (the field's initial value attribute) is trusted as-is.
         if (input.defaultValue.trim() && query === input.defaultValue.trim()) return true;
 
+        const generation = this.searchGeneration;
         let features;
         try {
             const results = await this.fetchSuggestions(query);
@@ -1503,6 +1555,7 @@ export default class DianaWidget {
         } catch (error) {
             return !error?.isSessionExpired;
         }
+        if (generation !== this.searchGeneration || !this._isStillTyped(input, query)) return false;
 
         this.lastQuery = query;
         this.state.suggestions = features;
@@ -1514,7 +1567,14 @@ export default class DianaWidget {
         return false;
     }
 
+    /** Makes every search and "load earlier/later" still under way outdated, and frees the form it had locked. */
+    _supersedeSearches(): number {
+        if (this.state.loading) this.setLoadingState(false);
+        return ++this.searchGeneration;
+    }
+
     async handleSearch(): Promise<void> {
+        const generation = this._supersedeSearches();
         if (this.loadingTextTimeout1) clearTimeout(this.loadingTextTimeout1);
         if (this.loadingTextTimeout2) clearTimeout(this.loadingTextTimeout2);
         this.loadingTextTimeout1 = null;
@@ -1528,7 +1588,8 @@ export default class DianaWidget {
         if (this.journey) {
             if (!(await this.journey.validateBeforeSearch())) return;
         } else {
-            if (!this.config.overrideUserStartLocation && this.elements.originInput && !this.elements.originInput.value.trim()) {
+            // A preset origin counts only as long as the visitor has not emptied the field.
+            if (this.elements.originInput && !this.elements.originInput.value.trim()) {
                 // Shown at the field itself rather than as a banner above the form.
                 this._markOriginInvalid(true, this.t('infos.originRequired'));
                 this.elements.originInput.focus();
@@ -1539,7 +1600,7 @@ export default class DianaWidget {
                 return;
             }
         }
-
+        if (generation !== this.searchGeneration) return;
 
         if (!this._validateDates()) return;
 
@@ -1557,10 +1618,14 @@ export default class DianaWidget {
                 if (this.state.toConnections.length === 0) return;
             } else {
                 await this.fetchActivityData();
+                // No connections: renderConnectionResults() already chose the page and put the message there.
+                if (this.state.toConnections.length === 0 && this.state.fromConnections.length === 0) return;
             }
+            if (generation !== this.searchGeneration) return;
             this.navigateToResults();
             this.slideToRecommendedConnections();
         } catch (error) {
+            if (generation !== this.searchGeneration) return;
             if (error.isSessionExpired) {
                 this.setLoadingState(false);
                 return;
@@ -1568,7 +1633,7 @@ export default class DianaWidget {
             console.error("Search error:", error);
             let errorMessage = this.t('errors.connectionError');
             let errorResponse = null;
-            if (error.message && error.message.toLowerCase().includes('failed to fetch')) {
+            if (isNetworkFailure(error)) {
                 errorMessage = !window.navigator.onLine ? this.t('errors.api.networkError') : this.t('errors.api.apiUnreachable');
             } else if (error.response) {
                 errorResponse = error.response;
@@ -1580,6 +1645,9 @@ export default class DianaWidget {
                 } catch (_parseError) {
                     errorMessage = this.t('errors.api.unknown');
                 }
+            } else if (error instanceof SyntaxError) {
+                // The answer was not JSON; the parser's own message is nothing for a guest.
+                errorMessage = this.t('errors.api.invalidDataReceived');
             } else if (error.message) {
                 // Use the error message directly if it's not one of the known API error patterns
                 errorMessage = error.message || this.t('errors.api.unknown');
@@ -1588,7 +1656,8 @@ export default class DianaWidget {
             // that is still on screen - _handleOriginChangedInShareMode() restores it.
             this.showError(errorMessage, this._activeMessagePage(), true, errorResponse);
         } finally {
-            this.setLoadingState(false);
+            // An outdated search was already released; the loading state now belongs to the newer one.
+            if (generation === this.searchGeneration) this.setLoadingState(false);
         }
     }
 
@@ -1607,7 +1676,7 @@ export default class DianaWidget {
             let errorMessage = this.t('errors.suggestionError');
             if (error.body && typeof error.body === 'object' && error.body.code) {
                 errorMessage = this.t(getApiErrorTranslationKey(error.body.code));
-            } else if (error.message && error.message.toLowerCase().includes('failed to fetch')) {
+            } else if (isNetworkFailure(error)) {
                 errorMessage = !window.navigator.onLine ? this.t('errors.api.networkError') : this.t('errors.api.apiUnreachable');
             }
             // The caller shows this inside the suggestion list, next to the field.
@@ -1630,7 +1699,7 @@ export default class DianaWidget {
         const utcLatestEnd = convertLocalTimeToUTC(activityWindow.latestEndTime ?? '23:59', referenceDateForEndTimes, this.config.timezone);
 
         const params: Record<string, string | number | undefined> = {
-            date: formatDatetime(activityStartDate, this.config.timezone),
+            date: formatDatetime(activityStartDate),
             activity_start_location: this.config.activityStartLocation,
             activity_start_location_type: this.config.activityStartLocationType,
             activity_end_location: this.config.activityEndLocation,
@@ -1717,6 +1786,7 @@ export default class DianaWidget {
     }
 
     async fetchActivityData(): Promise<void> {
+        const generation = this.searchGeneration;
         const params = this._buildActivityParams();
 
         // Type assertion needed as URLSearchParams expects Record<string, string> but params has mixed types
@@ -1726,11 +1796,13 @@ export default class DianaWidget {
         );
 
         const result = await response.json();
+        if (generation !== this.searchGeneration) return;
         if (!result?.connections?.from_activity || !result?.connections?.to_activity) {
             console.error("API response missing expected connection data:", result);
             const apiError: ApiError = new Error(this.t('errors.api.invalidDataReceived'));
             apiError.response = {
                 json: async () => ({error: "Invalid connection data", code: "APP_INVALID_DATA"}),
+                clone() { return this; },
                 status: 500
             } as unknown as Response;
             throw apiError;
@@ -1778,6 +1850,7 @@ export default class DianaWidget {
         }
         const currentConnections = direction === 'to' ? this.state.toConnections : this.state.fromConnections;
         if (!currentConnections.length) return;
+        const generation = this.searchGeneration;
 
         const scrollBtn = direction === 'to'
             ? (scrollType === 'before' ? this.elements.topEarlierBtn : this.elements.topLaterBtn)
@@ -1807,7 +1880,7 @@ export default class DianaWidget {
             const response = await this._fetchApi(`${this.config.apiBaseUrl}/connections?${queryString}`);
             const result = await response.json();
 
-            if (!result?.connections) return;
+            if (generation !== this.searchGeneration || !result?.connections) return;
 
             if (direction === 'to' && Array.isArray(result.connections.to_activity)) {
                 const newConns: Connection[] = result.connections.to_activity;
@@ -1901,6 +1974,7 @@ export default class DianaWidget {
 
             this.updateScrollButtons();
         } catch (error) {
+            if (generation !== this.searchGeneration) return;
             console.error("Scroll fetch error:", error);
             // Hide the clicked button on error to avoid repeated failed fetches
             if (direction === 'to') {
@@ -1956,7 +2030,7 @@ export default class DianaWidget {
         <div class="suggestion-item" role="option" id="${idPrefix}-option-${index}" aria-selected="false"
              data-value="${displayName}"
              data-location_type="${this._escapeHtml(props.location_type ?? '')}"
-             data-lat="${feature.geometry.coordinates[1]}" data-lon="${feature.geometry.coordinates[0]}">
+             data-lat="${this._escapeHtml(String(feature.geometry.coordinates[1]))}" data-lon="${this._escapeHtml(String(feature.geometry.coordinates[0]))}">
           <span class="suggestion-icon" aria-hidden="true">${getLocationTypeIconHTML(props.location_type)}</span>
           <span class="suggestion-text">${displayName}</span>
         </div>`;
@@ -2165,7 +2239,7 @@ export default class DianaWidget {
 
             const transfersHtml = anytime ? this.getTransportIcon("WALK") : `
                 <div class="transfers-group">
-                  <span>${conn.connection_transfers}</span>
+                  <span>${this._escapeHtml(String(conn.connection_transfers))}</span>
                   ${this.getTransportIcon("TRSF")}
                 </div>
             `;
@@ -2537,16 +2611,18 @@ export default class DianaWidget {
             const endLocationDisplay = this.config.activityEndLocationDisplayName || this.config.activityEndLocation;
 
             const endDateForDisplay = activityEndDate ?? activityStartDate;
-            const startDateTimeText = this.state.activityTimes.start ? `${formatLegDateForDisplay(activityStartDate.toISOString(), this.config.timezone, locale)} ${this.state.activityTimes.start}` : '--';
-            const endDateTimeText = this.state.activityTimes.end ? `${formatLegDateForDisplay(endDateForDisplay.toISOString(), this.config.timezone, locale)} ${this.state.activityTimes.end}` : '--';
+            // The chosen days are UTC midnights, not instants: in a timezone west of Greenwich they
+            // would turn into the day before.
+            const startDateTimeText = this.state.activityTimes.start ? `${formatLegDateForDisplay(activityStartDate.toISOString(), 'utc', locale)} ${this.state.activityTimes.start}` : '--';
+            const endDateTimeText = this.state.activityTimes.end ? `${formatLegDateForDisplay(endDateForDisplay.toISOString(), 'utc', locale)} ${this.state.activityTimes.end}` : '--';
 
             // An activity with no configured name renders no title row at all, rather than an
             // empty one that would leave a gap above the duration lines.
             const activityName = resolveActivityName(this.config);
-            const titleHtml = activityName ? `<div class="activity-title">${activityName}</div>` : '';
+            const titleHtml = activityName ? `<div class="activity-title">${this._escapeHtml(activityName)}</div>` : '';
 
-            const startLocationDisplayText = startLocationDisplay ? `${startLocationDisplay}` : '--';
-            const endLocationDisplayText = endLocationDisplay ? `${endLocationDisplay}` : '--';
+            const startLocationDisplayText = startLocationDisplay ? this._escapeHtml(startLocationDisplay) : '--';
+            const endLocationDisplayText = endLocationDisplay ? this._escapeHtml(endLocationDisplay) : '--';
 
             return `
             <div class="activity-time-card">
@@ -2616,8 +2692,9 @@ export default class DianaWidget {
             });
 
             const result = await response.json();
-            if (result.ticketshop_url) {
-                window.open(result.ticketshop_url, '_blank');
+            const ticketshopUrl = safeHttpUrl(result.ticketshop_url);
+            if (ticketshopUrl) {
+                window.open(ticketshopUrl, '_blank', 'noopener,noreferrer');
             } else {
                 throw new Error('No ticketshop URL returned from the server.');
             }
@@ -2626,7 +2703,8 @@ export default class DianaWidget {
             const apiError = error as ApiError;
             if (apiError.isSessionExpired) return;
             console.error('Error fetching ticketshop link:', error);
-            this.showError(apiError.message || this.t('errors.api.internalError'), 'results', true);
+            const code = (apiError.body as {code?: string | number} | null | undefined)?.code;
+            this.showError(this.t(code ? getApiErrorTranslationKey(code) : 'errors.api.internalError'), 'results', true);
         } finally {
             spinner.remove();
             button.classList.remove('is-loading');
@@ -2773,6 +2851,8 @@ export default class DianaWidget {
     }
 
     navigateToForm(): void {
+        this._supersedeSearches();
+        this._setResultsSkeletonVisible(false);
         this.clearMessages();
         if (this.pageManager) {
             this.pageManager.navigateToForm();
@@ -2805,8 +2885,8 @@ export default class DianaWidget {
             origin_display_name: originValue,
             origin_lat: lat ? parseFloat(lat) : null,
             origin_lon: lon ? parseFloat(lon) : null,
-            date: formatDatetime(this.state.selectedDate, this.config.timezone), // yyyy-MM-dd
-            dateEnd: this.config.multiday && this.state.selectedEndDate ? formatDatetime(this.state.selectedEndDate, this.config.timezone) : null,
+            date: formatDatetime(this.state.selectedDate), // yyyy-MM-dd
+            dateEnd: this.config.multiday && this.state.selectedEndDate ? formatDatetime(this.state.selectedEndDate) : null,
             to_connection_start_time: this.state.selectedToConnection?.connection_start_timestamp ?? null,
             to_connection_end_time: this.state.selectedToConnection?.connection_end_timestamp ?? null,
             from_connection_start_time: this.state.selectedFromConnection?.connection_start_timestamp ?? null,
@@ -2817,7 +2897,7 @@ export default class DianaWidget {
             // pool of services the creator did. `state.useFlex` is seeded from an inbound
             // share in _loadFromShareID(), so it is the single source of truth here.
             use_flex: this.state.useFlex,
-            shareURLPrefix: this.config.shareURLPrefix,
+            shareURLPrefix: this.config.shareURLPrefix && absoluteShareUrlPrefix(this.config.shareURLPrefix, window.location.href),
             ...overrides,
         };
     }
@@ -2828,7 +2908,7 @@ export default class DianaWidget {
             this.state.selectedToConnection?.connection_id ?? '-',
             this.state.selectedFromConnection?.connection_id ?? '-',
             this.elements.originInput?.value ?? '',
-            this.state.selectedDate ? formatDatetime(this.state.selectedDate, this.config.timezone) : '',
+            this.state.selectedDate ? formatDatetime(this.state.selectedDate) : '',
             String(this.state.useFlex),
         ].join('|');
     }
@@ -3196,14 +3276,16 @@ export default class DianaWidget {
     /**
      * Runs the search for a shared journey, reporting failures as a share-load error.
      *
-     * @returns false when the request itself failed. Empty connection lists are *not* a
+     * @returns false when the request itself failed or the guest has moved on meanwhile. Empty connection lists are *not* a
      *          failure - callers that retry from a different origin need to tell the two
      *          apart, since a transport error says nothing about the departure point.
      */
     async _runSharedSearch(): Promise<boolean> {
         try {
-            await this.handleSearch();
-            return true;
+            const search = this.handleSearch();
+            const generation = this.searchGeneration;
+            await search;
+            return generation === this.searchGeneration;
         } catch (error) {
             if (error.isSessionExpired) return false;
             console.error("Failed to load connections for shared journey:", error);
@@ -3253,6 +3335,7 @@ export default class DianaWidget {
         overlay.classList.remove('visible');
         overlay.style.display = 'none';
         this._setShareOriginStatus(null);
+        this.elements.resultsPage?.querySelector<HTMLElement>('[data-action="change-share-origin"]')?.focus({preventScroll: true});
     }
 
     /**
@@ -3280,7 +3363,16 @@ export default class DianaWidget {
             if (e.target === overlay) close();
         });
         overlay.addEventListener('keydown', (e) => {
-            if ((e as KeyboardEvent).key === 'Escape') close();
+            if (e.key === 'Escape') close();
+            if (e.key !== 'Tab') return;
+            // Tab stays inside, as in the calendar.
+            const controls = Array.from(overlay.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])'));
+            const active = this.shadowRoot?.activeElement;
+            const target = e.shiftKey && active === controls[0] ? controls[controls.length - 1]
+                : !e.shiftKey && active === controls[controls.length - 1] ? controls[0] : null;
+            if (!target) return;
+            e.preventDefault();
+            target.focus();
         });
 
         if (this.elements.shareOriginInput) {
@@ -3322,42 +3414,50 @@ export default class DianaWidget {
 
         // Two quick origin changes fire two overlapping /connections requests. Only the
         // newest may paint - and, crucially, only the newest may roll anything back.
-        const token = ++this._originSearchToken;
         const previousOrigin = this._lastSearchedOrigin;
         const previousResults = this._snapshotConnectionState();
 
         this._setResultsSkeletonVisible(true);
 
+        const hadJourney = previousResults.toConnections.length > 0 || previousResults.fromConnections.length > 0;
+        const shownConnections = this.state.toConnections;
+
         let failure: string | null = null;
+        // handleSearch() catches transport/API errors itself: it leaves the lists alone and
+        // the reason in state.error, which it cleared when it started.
+        const search = this.handleSearch();
+        const generation = this.searchGeneration;
         try {
-            // handleSearch() reports its own transport/API errors through
-            // _activeMessagePage(), i.e. onto the results page the recipient is looking at.
-            await this.handleSearch();
-            if (this.state.toConnections.length === 0 && this.state.fromConnections.length === 0) {
+            await search;
+            const foundNothing = this.state.toConnections.length === 0 && this.state.fromConnections.length === 0;
+            if (foundNothing && this.state.toConnections !== shownConnections) {
                 failure = this.t('errors.shareOriginNoConnections');
+            } else if (this.state.error) {
+                failure = hadJourney ? this.t('errors.shareOriginSearchFailed') : this.state.error;
             }
         } catch (error) {
             if (error?.isSessionExpired) return;
             console.error("Search after origin change failed:", error);
             failure = this.t('errors.shareOriginSearchFailed');
         } finally {
-            if (token === this._originSearchToken) this._setResultsSkeletonVisible(false);
+            if (generation === this.searchGeneration) this._setResultsSkeletonVisible(false);
         }
 
-        if (token !== this._originSearchToken) return;
+        if (generation !== this.searchGeneration) return;
 
         if (failure) {
             // Put the recipient back where they were: same departure point, same journey.
-            // renderConnectionResults() has already cleared the sliders by this point, so
-            // the previous connections have to be re-rendered, not merely left alone.
             if (previousOrigin) {
                 this._setOriginInputValue(previousOrigin.value, previousOrigin.lat, previousOrigin.lon);
             }
-            this._restoreConnectionState(previousResults);
-            this._renderShareInfoBanner();
-            if (previousResults.toConnections.length > 0 || previousResults.fromConnections.length > 0) {
-                this.renderConnectionResults();
+            // An answer without connections has cleared the sliders, so the previous connections
+            // have to be re-rendered. After an API error they are still there, with the trips the
+            // recipient picked.
+            if (this.state.toConnections !== shownConnections) {
+                this._restoreConnectionState(previousResults);
+                if (hadJourney) this.renderConnectionResults();
             }
+            this._renderShareInfoBanner();
             this.showError(failure, 'results', true);
             return;
         }
@@ -3475,9 +3575,7 @@ export default class DianaWidget {
         this.clearMessages();
         this.state.currentContentKey = contentKey;
         // Close all dropdowns before navigating
-        [this.elements.formMenuDropdown, this.elements.resultsMenuDropdown, this.elements.contentMenuDropdown].forEach(d => {
-            if (d) d.style.display = 'none';
-        });
+        this._closeMenus();
 
         if (this.pageManager) {
             this.pageManager.navigateToContentPage();
@@ -3543,10 +3641,10 @@ export default class DianaWidget {
 
         this.state.loading = isLoading;
         if (this.elements.searchBtn) {
-            this.elements.searchBtn.disabled = isLoading;
+            this.elements.searchBtn.disabled = isLoading || this.sessionExpired;
             this.elements.searchBtn.setAttribute('aria-busy', isLoading ? 'true' : 'false');
         }
-        if (this.elements.originInput) this.elements.originInput.disabled = isLoading;
+        if (this.elements.originInput) this.elements.originInput.disabled = isLoading || this.sessionExpired || this.elements.originInput.classList.contains('disabled');
         this.journey?.setBusy(isLoading);
 
 
@@ -3695,6 +3793,8 @@ export default class DianaWidget {
 
     showError(message: string | null, page = 'form', preserveContent = false, rawError: Response | null = null) {
         this.state.error = message;
+        // Nothing works until the page is reloaded, so that message stays.
+        if (this.sessionExpired) return;
         // The change-origin dialog overlays the pages, so it owns the message surface.
         if (this._isShareOriginDialogOpen()) this._setShareOriginStatus(message, true);
         const errorContainer = page === 'form' ? this.elements.formErrorContainer : this.elements.resultsErrorContainer;
@@ -3753,7 +3853,7 @@ export default class DianaWidget {
         container.innerHTML = `
             <div class="debug-toggle">${this.t('debug.showDetails')}</div>
             <div class="debug-content" style="display:none;">
-                <pre>${content}</pre>
+                <pre>${this._escapeHtml(content)}</pre>
             </div>`;
         container.querySelector('.debug-toggle')?.addEventListener('click', (e) => {
             const target = e.target as HTMLElement;
