@@ -163,6 +163,7 @@ export class ApiService {
                 throw sessionError;
             }
         } else {
+            console.error("DianaWidget: The API answered 401: `apiToken` is invalid or expired. Provide an `onApiTokenExpired` callback to refresh it.");
             this.onSessionExpired();
             const sessionError: ApiError = new Error(this.getErrorMessage('errors.sessionExpired'));
             sessionError.isSessionExpired = true;

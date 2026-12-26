@@ -7,6 +7,9 @@ const UNREACHABLE = /^A technical error has occurred/;
 const QUOTA = 'The monthly usage limit for this feature has been reached.';
 const SESSION_EXPIRED = 'Your session has expired. Please reload the page to continue.';
 
+/** What the widget logs when the API refuses the token and the page has no onApiTokenExpired. */
+const REFUSED_TOKEN = /The API answered 401/;
+
 /** What the widget logs itself when a search fails, plus the browser's own note on a failed request. */
 const SEARCH_ERRORS = [/Search error/, /Widget Error/, /Failed to load resource/];
 
@@ -79,7 +82,7 @@ for (const { mode, config, endpoint } of [
         });
 
         test('an expired session blocks the form and offers a reload', async ({ diana, page }) => {
-            diana.expectConsoleErrors(/Failed to load resource/);
+            diana.expectConsoleErrors(/Failed to load resource/, REFUSED_TOKEN);
             diana.mock(endpoint, () => ({ status: 401, body: { detail: 'Authentication credentials were not provided.' } }));
             await diana.mount(config);
             await diana.pickPlace(diana.origin, 'Salzburg Haupt');
@@ -168,7 +171,7 @@ test.describe('failures on the results page', () => {
     });
 
     test('a session that expires on the results page is visible there and after going back', async ({ diana, page }) => {
-        diana.expectConsoleErrors(/Failed to load resource/);
+        diana.expectConsoleErrors(/Failed to load resource/, REFUSED_TOKEN);
         diana.mock('generate-ticketshop-link', () => ({ status: 401, body: {} }));
         await diana.mount(activityConfig);
         await diana.search();
@@ -205,7 +208,7 @@ test.describe('share links that cannot be opened', () => {
     });
 
     test('an expired session while the share loads is reported', async ({ diana, page }) => {
-        diana.expectConsoleErrors(/Failed to load resource/);
+        diana.expectConsoleErrors(/Failed to load resource/, REFUSED_TOKEN);
         diana.mock('share', () => ({ status: 401, body: {} }));
         await diana.mount(activityConfig, { query: `?diana-share=${SHARE_ID}` });
         await expect(diana.host).toContainText(SESSION_EXPIRED);
@@ -213,7 +216,7 @@ test.describe('share links that cannot be opened', () => {
     });
 
     test('an expired session while the shared connections load is reported', async ({ diana }) => {
-        diana.expectConsoleErrors(/Failed to load resource/);
+        diana.expectConsoleErrors(/Failed to load resource/, REFUSED_TOKEN);
         diana.mock('connections', () => ({ status: 401, body: {} }));
         await diana.mount(activityConfig, { query: `?diana-share=${SHARE_ID}` });
         await expect(diana.resultsError).toContainText(SESSION_EXPIRED);

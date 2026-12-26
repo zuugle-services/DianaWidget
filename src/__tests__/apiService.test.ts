@@ -30,7 +30,7 @@ describe('a 401 answer', () => {
         global.fetch = realFetch;
     });
 
-    test.failing('without onApiTokenExpired names the cause in the console, but not the token', async () => {
+    it('without onApiTokenExpired names the cause in the console, but not the token', async () => {
         const { api } = service();
         await expect(api.fetchConnections({})).rejects.toMatchObject({isSessionExpired: true});
         expect(error).toHaveBeenCalledTimes(1);
