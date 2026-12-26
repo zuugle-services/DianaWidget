@@ -129,17 +129,16 @@ export class ConnectionRenderer {
         const duration = calculateTimeDifference(connection.connection_start_timestamp, connection.connection_end_timestamp, (key) => this.t(key));
         const transfers = connection.connection_transfers;
 
-        let fromLocation: string;
-        let toLocation: string;
+        let fromLocation: string | undefined;
+        let toLocation: string | undefined;
 
         if (type === 'to') {
-            const origin = elements.originInput?.value ?? '';
-            fromLocation = elements.destinationName != null ? escapeHtml(origin) : origin;
-            toLocation = elements.destinationName != null ? escapeHtml(elements.destinationName)
-                : connection.connection_elements[connection.connection_elements.length - 1].to_location ?? '';
+            fromLocation = elements.originInput?.value;
+            toLocation = elements.destinationName
+                ?? connection.connection_elements[connection.connection_elements.length - 1].to_location;
         } else { // 'from'
-            fromLocation = connection.connection_elements[0].from_location ?? '';
-            toLocation = elements.originInput?.value ?? '';
+            fromLocation = connection.connection_elements[0].from_location;
+            toLocation = elements.originInput?.value;
         }
 
         const mainTransports = connection.connection_elements
@@ -169,7 +168,7 @@ export class ConnectionRenderer {
                 <div class="summary-icons">${iconsHTML}</div>
             </div>
             <div class="summary-line-2">
-                ${fromLocation} - ${toLocation}
+                ${escapeHtml(fromLocation)} - ${escapeHtml(toLocation)}
             </div>
             <div class="summary-line-3">
                 <span>${duration} &bull; ${transfers} ${this.t(transfers === 1 ? 'transferSg' : 'transfers')}</span>

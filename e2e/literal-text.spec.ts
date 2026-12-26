@@ -53,7 +53,6 @@ for (const { kind, text } of TEXTS) {
         });
 
         test('the departure point of a share link', async ({ diana, page }) => {
-            test.fail(text !== ORDINARY, 'The names in the summary of a trip are read as HTML.');
             diana.mock('share', () => ({ body: shareResponse(TODAY, { origin_display_name: text }) }));
             await diana.mount(activityConfig, SHARED);
             await expect(diana.outbound.locator('.summary-line-2')).toHaveText(`${text} - Untersberg Valley Station`);
@@ -63,7 +62,6 @@ for (const { kind, text } of TEXTS) {
         });
 
         test('the start location saved in the browser', async ({ diana, page }) => {
-            test.fail(text !== ORDINARY, 'The names in the summary of a trip are read as HTML.');
             await page.addInitScript((saved) => {
                 localStorage.setItem('dianaWidgetContainer_userStartLocation', JSON.stringify(saved));
             }, { value: text, lat: '47.8131', lon: '13.0457', timestamp: Date.parse(NOW) });
@@ -76,7 +74,6 @@ for (const { kind, text } of TEXTS) {
         });
 
         test('the address found for the current location', async ({ diana, page, context }) => {
-            test.fail(text !== ORDINARY, 'The names in the summary of a trip are read as HTML.');
             await context.grantPermissions(['geolocation']);
             await context.setGeolocation({ latitude: 47.8131, longitude: 13.0457 });
             diana.mock('reverse-geocode', () => {
@@ -92,7 +89,6 @@ for (const { kind, text } of TEXTS) {
         });
 
         test('the stops of a trip', async ({ diana, page }) => {
-            test.fail(text !== ORDINARY, 'The names in the summary of a trip are read as HTML.');
             diana.mock('connections', () => {
                 const body = connectionsResponse(TODAY);
                 for (const { connection_elements: legs } of body.connections.to_activity) legs!.at(-1)!.to_location = `${text} arrival`;
