@@ -1,4 +1,4 @@
-import { activityConfig, noConnectionsResponse, SHARE_ID, shareResponse, TODAY, TOMORROW } from './support/fixtures';
+import { activityConfig, activityObject, noConnectionsResponse, SHARE_ID, shareResponse, TODAY, TOMORROW } from './support/fixtures';
 import { expect, test } from './support/widget';
 
 const SHARED = { query: `?diana-share=${SHARE_ID}` };
@@ -51,6 +51,21 @@ test.describe('opening a share link', () => {
         await diana.mount({ ...activityConfig, shareMode: 'consumer' }, SHARED);
         await expect(diana.outbound).toContainText('To Activity');
         expect(diana.lastRequest('connections').searchParams.get('share_mode')).toBe('consumer');
+    });
+
+    test('a tour of several days without a duration opens as it was shared', async ({ diana, page }) => {
+        test.fail(true, 'The shared activity is dropped because its duration is 0, and the page\'s own activity is searched.');
+        // The widget sends 0 minutes for a tour without a duration, and the API returns it as it is.
+        const activity = { ...activityObject(TODAY, TOMORROW), name: 'Hut to Hut Trek', duration_minutes: 0, duration_days: 2 };
+        diana.mock('share', () => ({ body: shareResponse(TODAY, { dateEnd: TOMORROW, activity }) }));
+        await diana.mount({ ...activityConfig, activityName: 'Another Activity', activityDurationMinutes: 90 }, SHARED);
+        await expect(diana.results.locator('.widget-header-heading')).toHaveText('Hut to Hut Trek');
+        await expect(page.locator('#topSlider button[data-index]')).toHaveCount(3);
+        const params = diana.lastRequest('connections').searchParams;
+        expect(params.get('share_id')).toBe(SHARE_ID);
+        expect(params.get('date')).toBe(TODAY);
+        expect(params.get('activity_duration_days')).toBe('2');
+        expect(params.get('activity_duration_minutes')).toBe('0');
     });
 
     test('the departure point can be changed and falls back when nothing is found', async ({ diana, page }) => {
