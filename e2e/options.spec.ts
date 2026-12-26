@@ -147,7 +147,6 @@ test.describe('origin', () => {
     });
 
     test('a preset origin with a space between the coordinates is searched without it', async ({ diana }) => {
-        test.fail(true, 'the space is taken for a configuration error');
         await diana.mount({
             ...activityConfig, overrideUserStartLocation: '47.8131, 13.0457', overrideUserStartLocationType: 'coordinates',
         });

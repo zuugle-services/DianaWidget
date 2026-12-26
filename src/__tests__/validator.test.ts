@@ -32,13 +32,13 @@ describe('overrideUserStartLocation with coordinates', () => {
     const withOrigin = (overrideUserStartLocation: string, extra: Partial<WidgetConfig> = {}) =>
         validateConfig(hostConfig({overrideUserStartLocation, overrideUserStartLocationType: 'coordinates', ...extra}));
 
-    test.failing.each(['47.7262, 13.0421', ' 47.7262 , 13.0421 '])('accepts %j and keeps it without spaces', (value) => {
+    it.each(['47.7262, 13.0421', ' 47.7262 , 13.0421 '])('accepts %j and keeps it without spaces', (value) => {
         const { errors, config } = withOrigin(value);
         expect(errors).toEqual([]);
         expect(config.overrideUserStartLocation).toBe('47.7262,13.0421');
     });
 
-    test.failing('is sent without spaces in journey mode', () => {
+    it('is sent without spaces in journey mode', () => {
         const { errors, config } = withOrigin('47.7262, 13.0421', {mode: 'journey'});
         expect(errors).toEqual([]);
         expect(endpointRequestParams(resolveEndpointPrefill(config, 'origin', null)))

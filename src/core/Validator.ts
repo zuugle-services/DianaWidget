@@ -221,9 +221,12 @@ function validateUserStartLocation(config: WidgetConfig, errors: string[]): void
     if (config.overrideUserStartLocation && !isValidLocationType(config.overrideUserStartLocationType)) {
         errors.push(`Invalid or missing overrideUserStartLocationType '${config.overrideUserStartLocationType}'.`);
     } else if (config.overrideUserStartLocation && isCoordinateLocationType(config.overrideUserStartLocationType)) {
-        const coordsRegex = /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/;
+        const coordsRegex = /^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/;
         if (!coordsRegex.test(config.overrideUserStartLocation)) {
             errors.push(`Invalid coordinate format for overrideUserStartLocation: '${config.overrideUserStartLocation}'. Expected "lat,lon".`);
+        } else if (typeof config.overrideUserStartLocation === 'string') {
+            // "47.7262, 13.0421" is fine to write; the API gets it without spaces.
+            config.overrideUserStartLocation = config.overrideUserStartLocation.replace(/\s+/g, '');
         }
     }
 
