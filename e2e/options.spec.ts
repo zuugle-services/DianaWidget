@@ -156,7 +156,6 @@ test.describe('origin', () => {
     });
 
     test('a preset station without a display name is searched as a station', async ({ diana }) => {
-        test.fail(true, 'the type is only kept together with a display name; the search sends "address"');
         await diana.mount({ ...activityConfig, overrideUserStartLocation: 'Linz Hbf', overrideUserStartLocationType: 'station' });
         await expect(diana.origin).toHaveValue('Linz Hbf');
         await diana.searchButton.click();

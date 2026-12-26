@@ -685,6 +685,8 @@ export default class DianaWidget {
                     originInput.setAttribute('data-lat', parts[0].trim());
                     originInput.setAttribute('data-lon', parts[1].trim());
                 }
+            } else {
+                originInput.setAttribute('data-location-type', this.config.overrideUserStartLocationType ?? 'address');
             }
             // A display name only changes what the field shows; the search keeps sending the
             // override itself (with its type) until the user types something else.
@@ -693,10 +695,9 @@ export default class DianaWidget {
                 originInput.value = displayName;
                 if (!isCoordinateLocationType(this.config.overrideUserStartLocationType)) {
                     originInput.setAttribute('data-location-value', this.config.overrideUserStartLocation);
-                    originInput.setAttribute('data-location-type', this.config.overrideUserStartLocationType ?? 'address');
                 }
             }
-            
+
             // Only disable the field if disableUserStartLocationField is true
             if (this.config.disableUserStartLocationField) {
                 originInput.disabled = true;
