@@ -94,7 +94,7 @@ describe('journey mode config validation', () => {
 
     // Without a display name the value is what the visitor reads in the field: "47.7262, 13.0421" worked
     // before spaces around the comma were allowed, and must keep its look.
-    it.failing.each(['47.7262, 13.0421', '47.7262 ,13.0421', ' 47.7262 , 13.0421 '])('accepts the destination coordinates %j and shows them as written', (value) => {
+    it.each(['47.7262, 13.0421', '47.7262 ,13.0421', ' 47.7262 , 13.0421 '])('accepts the destination coordinates %j and shows them as written', (value) => {
         const {errors, config} = validateConfig(journeyConfig({overrideUserDestinationLocation: value, overrideUserDestinationLocationType: 'coordinates'}));
         expect(errors).toEqual([]);
         expect(config.overrideUserDestinationLocation).toBe(value);

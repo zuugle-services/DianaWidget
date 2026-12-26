@@ -123,13 +123,10 @@ export function validateJourneyConfig(
     } else if (destination) {
         if (!isValidLocationType(config.overrideUserDestinationLocationType)) {
             errors.push(`Invalid or missing overrideUserDestinationLocationType '${config.overrideUserDestinationLocationType}'.`);
-        } else if (isCoordinateLocationType(config.overrideUserDestinationLocationType)) {
-            if (!COORDS_REGEX.test(destination)) {
-                errors.push(`Invalid coordinate format for overrideUserDestinationLocation: '${destination}'. Expected "lat,lon".`);
-            } else {
-                // Spaces are fine to write, as in overrideUserStartLocation; the value is kept without them.
-                config.overrideUserDestinationLocation = destination.replace(/\s+/g, '');
-            }
+        } else if (isCoordinateLocationType(config.overrideUserDestinationLocationType) && !COORDS_REGEX.test(destination)) {
+            // Spaces are fine to write. The value stays as written: without a display name it is what the
+            // field shows, and "47.7262, 13.0421" has always been accepted here. The request trims the parts.
+            errors.push(`Invalid coordinate format for overrideUserDestinationLocation: '${destination}'. Expected "lat,lon".`);
         }
     }
     if (config.disableUserDestinationLocationField && !destination) {
