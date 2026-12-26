@@ -3415,15 +3415,21 @@ export default class DianaWidget {
 
         this._setResultsSkeletonVisible(true);
 
+        const hadJourney = previousResults.toConnections.length > 0 || previousResults.fromConnections.length > 0;
+        const shownConnections = this.state.toConnections;
+
         let failure: string | null = null;
-        // handleSearch() reports its own transport/API errors through
-        // _activeMessagePage(), i.e. onto the results page the recipient is looking at.
+        // handleSearch() catches transport/API errors itself: it leaves the lists alone and
+        // the reason in state.error, which it cleared when it started.
         const search = this.handleSearch();
         const generation = this.searchGeneration;
         try {
             await search;
-            if (this.state.toConnections.length === 0 && this.state.fromConnections.length === 0) {
+            const foundNothing = this.state.toConnections.length === 0 && this.state.fromConnections.length === 0;
+            if (foundNothing && this.state.toConnections !== shownConnections) {
                 failure = this.t('errors.shareOriginNoConnections');
+            } else if (this.state.error) {
+                failure = hadJourney ? this.t('errors.shareOriginSearchFailed') : this.state.error;
             }
         } catch (error) {
             if (error?.isSessionExpired) return;
@@ -3437,16 +3443,17 @@ export default class DianaWidget {
 
         if (failure) {
             // Put the recipient back where they were: same departure point, same journey.
-            // renderConnectionResults() has already cleared the sliders by this point, so
-            // the previous connections have to be re-rendered, not merely left alone.
             if (previousOrigin) {
                 this._setOriginInputValue(previousOrigin.value, previousOrigin.lat, previousOrigin.lon);
             }
-            this._restoreConnectionState(previousResults);
-            this._renderShareInfoBanner();
-            if (previousResults.toConnections.length > 0 || previousResults.fromConnections.length > 0) {
-                this.renderConnectionResults();
+            // An answer without connections has cleared the sliders, so the previous connections
+            // have to be re-rendered. After an API error they are still there, with the trips the
+            // recipient picked.
+            if (this.state.toConnections !== shownConnections) {
+                this._restoreConnectionState(previousResults);
+                if (hadJourney) this.renderConnectionResults();
             }
+            this._renderShareInfoBanner();
             this.showError(failure, 'results', true);
             return;
         }

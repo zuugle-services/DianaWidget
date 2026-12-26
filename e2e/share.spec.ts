@@ -79,7 +79,6 @@ test.describe('opening a share link', () => {
         { name: 'times out', reply: { status: 504, body: '<html><body>Gateway Timeout</body></html>' } },
     ]) {
         test(`the departure point falls back when the new search ${name}`, async ({ diana, page }) => {
-            test.fail(true, 'The old trips stay on screen under the name of the new departure point.');
             diana.expectConsoleErrors(/Search error/, /Widget Error/, /Failed to load resource/);
             await diana.mount(activityConfig, SHARED);
             await page.locator('#topSlider button[data-index="2"]').click();
@@ -101,7 +100,6 @@ test.describe('opening a share link', () => {
     }
 
     test('a new departure point that fails after a failed first search shows the reason', async ({ diana, page }) => {
-        test.fail(true, 'The message says a previous journey is still shown, but there is none.');
         diana.expectConsoleErrors(/Search error/, /Widget Error/, /Failed to load resource/);
         diana.mock('connections', () => ({ status: 500, body: { code: '3001' } }));
         await diana.mount(activityConfig, SHARED);
