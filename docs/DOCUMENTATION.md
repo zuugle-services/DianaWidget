@@ -167,6 +167,7 @@ npm run dev       # Development build in watch mode
 npm run build     # Create production bundle
 npm run analyze   # Analyze bundle size
 npm test          # Run unit tests
+npm run test:e2e  # Browser tests of the production bundle (build first; see e2e/README.md)
 npm run lint      # Run ESLint
 npm run typecheck # TypeScript type check
 npm run check     # Everything CI runs: lint, types, tests, production build
