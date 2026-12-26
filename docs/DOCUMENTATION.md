@@ -100,6 +100,10 @@ define("CLIENT_SECRET", "YOUR_ACTUAL_CLIENT_SECRET");
 
 **Important Security Note:** Keep `client_id_secret.php` secure on your server and make sure its contents are not publicly accessible via the web. If you store it outside the web root, adjust the path in the page below.
 
+`getDianaAccessToken` has a fourth parameter, `$dev_mode`, which switches off the check of the server's certificate. It is meant for a local test server only: leave it out (it is `false` by default), because the call sends your client secret.
+
+If you write values of your own into the config from PHP (a tour name, coordinates from your database), write each one the way the token is written in the page below, with `json_encode($value, JSON_HEX_TAG)`, never between quotes by hand.
+
 ### 3. Configure the Widget with the Access Token
 
 * **Pass Token to Widget**: Once your server obtains an Access Token, it should then pass this token to the DianaWidget when it's initialized on your webpage.
@@ -115,6 +119,9 @@ require_once __DIR__ . '/client_id_secret.php'; // CLIENT_ID and CLIENT_SECRET
 // Returns null (and writes the reason to the PHP error log) when no token could be obtained.
 $tokenData = getDianaAccessToken(CLIENT_ID, CLIENT_SECRET, "https://api.zuugle-services.net/o/token/");
 $accessToken = $tokenData['access_token'] ?? null;
+
+// The page carries a token: no proxy or CDN may keep a copy of it.
+header('Cache-Control: private, no-store');
 ?>
 <!DOCTYPE html>
 <html lang="en">
