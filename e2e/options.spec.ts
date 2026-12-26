@@ -325,6 +325,16 @@ test.describe('appearance', () => {
     });
 });
 
+for (const { mode, config } of [{ mode: 'activity', config: activityConfig }, { mode: 'journey', config: journeyConfig }]) {
+    test(`links to other sites get no access to the page in ${mode} mode`, async ({ diana }) => {
+        test.fail(true, 'The links in the footer have no rel.');
+        await diana.mount(config);
+        await diana.search();
+        await expect(diana.host.locator('.widget-footer a[target="_new"]')).toHaveCount(3);
+        await expect(diana.host.locator('a[target]:not([rel="noopener noreferrer"])')).toHaveCount(0);
+    });
+}
+
 test('journey mode ignores activity options and share links', async ({ diana, page }) => {
     await diana.mount({ ...journeyConfig, dateList: ['2027-03-12'] }, { query: '?diana-share=3f2b8c1e-5d47-4a6b-9c0d-1e2f3a4b5c6d' });
     await expect(diana.form).toBeVisible();
