@@ -68,7 +68,7 @@ describe('overrideUserStartLocation with coordinates', () => {
 });
 
 describe('timezone', () => {
-    test.failing('falls back to Europe/Vienna with a warning when it is unknown', () => {
+    it('falls back to Europe/Vienna with a warning when it is unknown', () => {
         const { errors, config } = validateConfig(hostConfig({timezone: 'Europe/Wien'}));
         expect(errors).toEqual([]);
         expect(config.timezone).toBe('Europe/Vienna');

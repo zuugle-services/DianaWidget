@@ -6,6 +6,7 @@ import { DateTime } from 'luxon';
 import translations from '../translations';
 import { convertLocalTimeToUTC } from '../datetimeUtils';
 import {
+    DEFAULT_TIMEZONE,
     TIME_CONFIG_FIELDS,
     REQUIRED_CONFIG_FIELDS,
     JOURNEY_REQUIRED_CONFIG_FIELDS,
@@ -90,8 +91,8 @@ export function validateConfig(config: WidgetConfig): ValidationResult {
 
     // Validate timezone
     if (!DateTime.local().setZone(config.timezone).isValid) {
-        errors.push(`Invalid timezone '${config.timezone}'. Error: ${DateTime.local().setZone(config.timezone).invalidReason}`);
-        config.timezone = 'Europe/Vienna';
+        console.warn(`Invalid timezone '${config.timezone}', falling back to ${DEFAULT_TIMEZONE}`);
+        config.timezone = DEFAULT_TIMEZONE;
     }
 
     // Validate location types

@@ -130,7 +130,6 @@ test.describe('dates', () => {
     });
 
     test('an unknown timezone falls back to Vienna, also in the search', async ({ diana }) => {
-        test.fail(true, 'the widget is replaced by the configuration error');
         await diana.mount({ ...activityConfig, timezone: 'Europe/Wien' });
         await expect(diana.form).toBeVisible();
         await diana.search();
