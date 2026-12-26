@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { activityConfig, connectionsResponse, journeyConfig, noConnectionsResponse, SHARE_ID, TODAY } from './support/fixtures';
 import { expect, test } from './support/widget';
 
@@ -150,6 +151,77 @@ test('suggestions that fail to load are reported in the list', async ({ diana, p
     await diana.mount(activityConfig);
     await diana.origin.fill('Salzburg');
     await expect(page.locator('#suggestions .is-error')).toHaveText(INTERNAL);
+});
+
+/** How the other browsers word a request that never got an answer (Chromium: "Failed to fetch"). */
+for (const { browser, words } of [
+    { browser: 'Firefox', words: 'NetworkError when attempting to fetch resource.' },
+    { browser: 'Safari', words: 'Load failed' },
+]) {
+    test.describe(`a lost connection in ${browser}`, () => {
+        const loseConnection = (page: Page) => page.evaluate((message) => {
+            window.fetch = () => Promise.reject(new TypeError(message));
+        }, words);
+
+        for (const { mode, config } of [{ mode: 'activity', config: activityConfig }, { mode: 'journey', config: journeyConfig }]) {
+            test(`shows a readable message after a search in ${mode} mode`, async ({ diana, page }) => {
+                test.fail(true, 'The browser\'s own English error text is shown.');
+                diana.expectConsoleErrors(...SEARCH_ERRORS);
+                await diana.mount(config);
+                await diana.pickPlace(diana.origin, 'Salzburg Haupt');
+                if (mode === 'journey') await diana.pickPlace(diana.destination, 'Hallstatt');
+                await loseConnection(page);
+                await diana.searchButton.click();
+                await expect(diana.formError).toHaveText(UNREACHABLE);
+            });
+        }
+
+        test('shows the same message for suggestions', async ({ diana, page }) => {
+            test.fail(true, 'A general message is shown instead of the one for a lost connection.');
+            diana.expectConsoleErrors(/Suggestions error/);
+            await diana.mount(activityConfig);
+            await loseConnection(page);
+            await diana.origin.fill('Salzburg');
+            await expect(page.locator('#suggestions .is-error')).toHaveText(UNREACHABLE);
+        });
+
+        test('shows a readable message for the current location', async ({ diana, page, context }) => {
+            test.fail(true, 'The browser\'s own English error text is shown.');
+            diana.expectConsoleErrors(/Reverse geocode error/);
+            await context.grantPermissions(['geolocation']);
+            await context.setGeolocation({ latitude: 47.8131, longitude: 13.0457 });
+            await diana.mount(activityConfig);
+            await loseConnection(page);
+            await page.getByRole('button', { name: 'Use current location' }).click();
+            await expect(page.locator('#originError')).toHaveText(UNREACHABLE);
+        });
+    });
+}
+
+for (const { name, reply } of [
+    { name: 'times out with an HTML page', reply: { status: 504, body: '<html><body>Gateway Timeout</body></html>' } },
+    { name: 'is answered with something other than JSON', reply: { body: '<html><body>Maintenance</body></html>' } },
+]) {
+    test(`a current location that ${name} shows a readable message`, async ({ diana, page, context }) => {
+        test.fail(true, 'The technical error text is shown.');
+        diana.expectConsoleErrors(/Reverse geocode error/, /Failed to load resource/);
+        await context.grantPermissions(['geolocation']);
+        await context.setGeolocation({ latitude: 47.8131, longitude: 13.0457 });
+        diana.mock('reverse-geocode', () => reply);
+        await diana.mount(activityConfig);
+        await page.getByRole('button', { name: 'Use current location' }).click();
+        await expect(page.locator('#originError')).toHaveText(UNEXPECTED);
+    });
+}
+
+test('a current location without an address says so', async ({ diana, page, context }) => {
+    diana.expectConsoleErrors(/Reverse geocode error/);
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: 47.8131, longitude: 13.0457 });
+    diana.mock('reverse-geocode', () => ({ body: { features: [] } }));
+    await diana.mount(activityConfig);
+    await page.getByRole('button', { name: 'Use current location' }).click();
+    await expect(page.locator('#originError')).toHaveText('Could not find an address for your location.');
 });
 
 test('a place nobody knows is reported in the list', async ({ diana, page }) => {
