@@ -2239,7 +2239,7 @@ export default class DianaWidget {
 
             const transfersHtml = anytime ? this.getTransportIcon("WALK") : `
                 <div class="transfers-group">
-                  <span>${conn.connection_transfers}</span>
+                  <span>${this._escapeHtml(String(conn.connection_transfers))}</span>
                   ${this.getTransportIcon("TRSF")}
                 </div>
             `;

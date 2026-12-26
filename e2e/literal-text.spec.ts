@@ -144,7 +144,6 @@ for (const { kind, text } of TEXTS) {
 }
 
 test('a number of changes that is no number', async ({ diana, page }) => {
-    test.fail(); // the count is written into the page as it comes from the API
     diana.mock('connections', () => {
         const body = connectionsResponse(TODAY);
         for (const trip of [...body.connections.to_activity, ...body.connections.from_activity]) {

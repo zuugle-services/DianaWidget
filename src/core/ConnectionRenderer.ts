@@ -171,7 +171,7 @@ export class ConnectionRenderer {
                 ${escapeHtml(fromLocation)} - ${escapeHtml(toLocation)}
             </div>
             <div class="summary-line-3">
-                <span>${duration} &bull; ${transfers} ${this.t(transfers === 1 ? 'transferSg' : 'transfers')}</span>
+                <span>${duration} &bull; ${escapeHtml(transfers)} ${this.t(transfers === 1 ? 'transferSg' : 'transfers')}</span>
                 ${statusHTML}
             </div>
         `;
