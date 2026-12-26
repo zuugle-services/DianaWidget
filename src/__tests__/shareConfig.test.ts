@@ -1,5 +1,6 @@
 import {
     applySharedActivityToConfig,
+    absoluteShareUrlPrefix,
     buildShareUrl,
     findSharedConnectionIndex,
     isValidShareId,
@@ -101,6 +102,21 @@ describe('buildShareUrl', () => {
         const url = buildShareUrl(`https://example.com/p?diana-share=${UUID}`, 'ffffffff-ffff-ffff-ffff-ffffffffffff');
         expect(url.match(/diana-share/g)).toHaveLength(1);
         expect(url).toContain('ffffffff-ffff-ffff-ffff-ffffffffffff');
+    });
+});
+
+describe('absoluteShareUrlPrefix', () => {
+    const PAGE = 'https://example.com/region/page?a=1';
+
+    it('leaves a complete URL as it was written', () => {
+        expect(absoluteShareUrlPrefix('https://planner.example.org', PAGE)).toBe('https://planner.example.org');
+    });
+
+    it.each(['/tour', 'tour', '/tour?lang=en#map'])('names the page the link opens for "%s"', (prefix) => {
+        const link = new URL(buildShareUrl(prefix, UUID), PAGE);
+        link.searchParams.delete('diana-share');
+        expect(absoluteShareUrlPrefix(prefix, PAGE)).toBe(link.toString());
+        expect(link.origin).toBe('https://example.com');
     });
 });
 

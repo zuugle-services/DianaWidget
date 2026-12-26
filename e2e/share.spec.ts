@@ -18,8 +18,6 @@ test.describe('sharing', () => {
     });
 
     test('a shareURLPrefix without a host creates a link on this site', async ({ diana, page, context }) => {
-        test.fail(true, 'The API refuses the relative address, so no link is created.');
-        diana.expectConsoleErrors(/Share failed/, /Widget Error/, /Failed to load resource/);
         await context.grantPermissions(['clipboard-read', 'clipboard-write']);
         await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: undefined }); });
         // Like the API: only a complete URL is accepted.

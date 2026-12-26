@@ -185,6 +185,20 @@ export function buildShareUrl(prefix: string, shareId: string): string {
 }
 
 /**
+ * The prefix as the API stores it, which has to be a complete URL. A relative prefix is resolved
+ * the way buildShareUrl() reads it (from the root of the site), so it names the page the link opens.
+ */
+export function absoluteShareUrlPrefix(prefix: string, pageUrl: string): string {
+    if (/^https?:\/\//i.test(prefix)) return prefix;
+    try {
+        const url = new URL(prefix, 'http://localhost');
+        return new URL(url.pathname + url.search + url.hash, pageUrl).toString();
+    } catch {
+        return prefix;
+    }
+}
+
+/**
  * Locates the connection a share names, among the ones fetched for *this* recipient.
  *
  * Matched on the end that touches the activity — the arrival at the meeting point for the

@@ -40,6 +40,7 @@ import { ConnectionRenderer } from './ConnectionRenderer';
 import { getTransportIcon } from './transportIcons';
 import {
     applySharedActivityToConfig,
+    absoluteShareUrlPrefix,
     buildShareUrl,
     findSharedConnectionIndex,
     isValidShareId,
@@ -2894,7 +2895,7 @@ export default class DianaWidget {
             // pool of services the creator did. `state.useFlex` is seeded from an inbound
             // share in _loadFromShareID(), so it is the single source of truth here.
             use_flex: this.state.useFlex,
-            shareURLPrefix: this.config.shareURLPrefix,
+            shareURLPrefix: this.config.shareURLPrefix && absoluteShareUrlPrefix(this.config.shareURLPrefix, window.location.href),
             ...overrides,
         };
     }
