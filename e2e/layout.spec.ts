@@ -33,6 +33,8 @@ function badControls(page: Page): Promise<string[]> {
         const controls = 'button, select, input:not([type="hidden"]):not([type="checkbox"]), .toggle-row, .menu-dropdown-item, .ticket-button, .collapsible-header, .suggestion-item';
         host.shadowRoot!.querySelectorAll<HTMLElement>(controls).forEach((control) => {
             if (!control.checkVisibility({ visibilityProperty: true })) return;
+            // The header of an opened trip is only there for the keyboard; a finger closes it on the whole box.
+            if (control.matches('.expanded > .collapsible-header')) return;
             const box = control.getBoundingClientRect();
             const name = `${control.tagName.toLowerCase()}${control.id ? `#${control.id}` : ''}.${control.className} "${(control.getAttribute('aria-label') ?? control.textContent ?? '').trim().slice(0, 30)}"`;
             if (box.width < 24 || box.height < 24) problems.push(`too small (${box.width.toFixed(1)}x${box.height.toFixed(1)}): ${name}`);
