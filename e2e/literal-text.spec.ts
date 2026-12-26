@@ -142,3 +142,18 @@ for (const { kind, text } of TEXTS) {
         });
     });
 }
+
+test('a number of changes that is no number', async ({ diana, page }) => {
+    test.fail(); // the count is written into the page as it comes from the API
+    diana.mock('connections', () => {
+        const body = connectionsResponse(TODAY);
+        for (const trip of [...body.connections.to_activity, ...body.connections.from_activity]) {
+            (trip as { connection_transfers: unknown }).connection_transfers = '<img src=x onerror="window.__injected=1">';
+        }
+        return { body };
+    });
+    await diana.mount(activityConfig);
+    await diana.search();
+    await expect(diana.outbound.locator('.summary-line-3')).toContainText('<img src=x');
+    await expectOnlyText(page);
+});
