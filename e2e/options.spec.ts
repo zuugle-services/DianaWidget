@@ -155,6 +155,27 @@ test.describe('origin', () => {
         expect(params.get('user_start_location_type')).toBe('station');
     });
 
+    test('a preset station without a display name is searched as a station', async ({ diana }) => {
+        test.fail(true, 'the type is only kept together with a display name; the search sends "address"');
+        await diana.mount({ ...activityConfig, overrideUserStartLocation: 'Linz Hbf', overrideUserStartLocationType: 'station' });
+        await expect(diana.origin).toHaveValue('Linz Hbf');
+        await diana.searchButton.click();
+        await expect(diana.results).toBeVisible();
+        const params = diana.lastRequest('connections').searchParams;
+        expect(params.get('user_start_location')).toBe('Linz Hbf');
+        expect(params.get('user_start_location_type')).toBe('station');
+    });
+
+    test('a place typed over a preset station is not searched as a station', async ({ diana }) => {
+        await diana.mount({ ...activityConfig, overrideUserStartLocation: 'Linz Hbf', overrideUserStartLocationType: 'station' });
+        await diana.origin.fill('Main Street 5');
+        await diana.searchButton.click();
+        await expect(diana.results).toBeVisible();
+        const params = diana.lastRequest('connections').searchParams;
+        expect(params.get('user_start_location')).toBe('Main Street 5');
+        expect(params.get('user_start_location_type')).toBe('address');
+    });
+
     test('a preset origin with a space between the coordinates is searched without it', async ({ diana }) => {
         await diana.mount({
             ...activityConfig, overrideUserStartLocation: '47.8131, 13.0457', overrideUserStartLocationType: 'coordinates',
