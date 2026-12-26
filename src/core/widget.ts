@@ -2030,7 +2030,7 @@ export default class DianaWidget {
         <div class="suggestion-item" role="option" id="${idPrefix}-option-${index}" aria-selected="false"
              data-value="${displayName}"
              data-location_type="${this._escapeHtml(props.location_type ?? '')}"
-             data-lat="${feature.geometry.coordinates[1]}" data-lon="${feature.geometry.coordinates[0]}">
+             data-lat="${this._escapeHtml(String(feature.geometry.coordinates[1]))}" data-lon="${this._escapeHtml(String(feature.geometry.coordinates[0]))}">
           <span class="suggestion-icon" aria-hidden="true">${getLocationTypeIconHTML(props.location_type)}</span>
           <span class="suggestion-text">${displayName}</span>
         </div>`;

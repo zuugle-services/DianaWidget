@@ -45,7 +45,6 @@ test.describe('messages for developers (dev: true)', () => {
 });
 
 test('coordinates of a suggestion that are no numbers', async ({ diana, page }) => {
-    test.fail(true, 'The coordinates are read as HTML.');
     const text = `"><img src=x onerror='window.__injected=1'>`;
     diana.mock('address-autocomplete', () => {
         const { features } = suggestionsFor('Salzburg Hauptbahnhof');
