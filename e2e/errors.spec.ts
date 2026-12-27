@@ -50,6 +50,18 @@ for (const { mode, config, endpoint } of [
             await expect(diana.formError).toHaveText('Received invalid data from the server. Please try again.');
         });
 
+        test('malformed JSON shows the same message when the browser reports it like Safari', async ({ diana, page }) => {
+            diana.expectConsoleErrors(...SEARCH_ERRORS);
+            await diana.mount(config);
+            await diana.pickPlace(diana.origin, 'Salzburg Haupt');
+            if (mode === 'journey') await diana.pickPlace(diana.destination, 'Hallstatt');
+            await page.evaluate(() => {
+                Response.prototype.json = () => Promise.reject(new DOMException('The string did not match the expected pattern.', 'SyntaxError'));
+            });
+            await diana.searchButton.click();
+            await expect(diana.formError).toHaveText('Received invalid data from the server. Please try again.');
+        });
+
         test('a lost connection shows a message, and the next search works', async ({ diana }) => {
             diana.expectConsoleErrors(...SEARCH_ERRORS);
             let down = true;

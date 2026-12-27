@@ -1658,8 +1658,9 @@ export default class DianaWidget {
             const code = (error.body as {code?: string | number} | null)?.code;
             return this.t(code ? getApiErrorTranslationKey(code) : 'errors.api.unknown');
         }
-        // The answer was not JSON; the parser's own message is nothing for a guest.
-        if (error instanceof SyntaxError) return this.t('errors.api.invalidDataReceived');
+        // The answer was not JSON; the parser's own message is nothing for a guest. By name, because
+        // Safari throws a DOMException here.
+        if (error.name === 'SyntaxError') return this.t('errors.api.invalidDataReceived');
         return error.message || this.t('errors.api.unknown');
     }
 
