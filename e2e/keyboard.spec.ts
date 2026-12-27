@@ -13,6 +13,9 @@ const focused = (page: Page) => page.evaluate(() => {
 /** Puts the starting point for Tab at the beginning of the page, wherever the last click was. */
 const startAtTop = (page: Page) => page.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); });
 
+/** WebKit's Tab key passes over links, like Safari's with its default settings. */
+const reachedByTab = (browserName: string, link: string) => browserName === 'webkit' ? [] : [link];
+
 /** Tabs from the start of the page through the widget and returns the controls in order. */
 async function tabThrough(page: Page): Promise<string[]> {
     await startAtTop(page);
@@ -45,28 +48,29 @@ const focusIsVisible = (page: Page) => page.evaluate(() => {
 });
 
 test.describe('tab order', () => {
-    test('reaches every control of the activity form, each with a visible focus', async ({ diana, page }) => {
+    test('reaches every control of the activity form, each with a visible focus', async ({ diana, page, browserName }) => {
         await diana.mount(activityConfig);
-        expect(await tabThrough(page)).toEqual([
+        const order = await tabThrough(page);
+        expect(order).toEqual([
             'menu-btn-dots', 'originInput', 'currentLocationBtn',
             '2027-03-10', '2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14', '2027-03-15', '2027-03-16', 'calendar',
-            'useFlexToggle', 'searchBtn', 'https://zuugle-services.com',
+            'useFlexToggle', 'searchBtn', ...reachedByTab(browserName, 'https://zuugle-services.com'),
         ]);
         await startAtTop(page);
-        for (let i = 0; i < 14; i++) {
+        for (let i = 0; i < order.length; i++) {
             await page.keyboard.press('Tab');
             expect(await focusIsVisible(page), `focus on ${await focused(page)}`).toBe(true);
         }
     });
 
-    test('reaches every control of the journey form', async ({ diana, page }) => {
+    test('reaches every control of the journey form', async ({ diana, page, browserName }) => {
         await diana.mount(journeyConfig);
         const order = await tabThrough(page);
         // A time field has several parts, each a tab stop of its own.
         expect([...new Set(order)]).toEqual([
             'menu-btn-dots', 'originInput', 'currentLocationBtn', 'destinationInput', 'destinationLocationBtn', 'swapLocationsBtn',
             '2027-03-10', '2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14', '2027-03-15', '2027-03-16', 'calendar',
-            'journey-time-mode-btn', 'journeyTimeInput', 'useFlexToggle', 'searchBtn', 'https://zuugle-services.com',
+            'journey-time-mode-btn', 'journeyTimeInput', 'useFlexToggle', 'searchBtn', ...reachedByTab(browserName, 'https://zuugle-services.com'),
         ]);
     });
 
@@ -172,14 +176,15 @@ test.describe('menu', () => {
         await expect(button).toHaveAttribute('aria-expanded', 'true');
     });
 
-    test('Escape closes it and returns to the button', async ({ diana, page }) => {
+    test('Escape closes it and returns to the button', async ({ diana, page, browserName }) => {
         await diana.mount(activityConfig);
         const button = diana.form.locator('.menu-btn-dots');
         await button.focus();
         await page.keyboard.press('Enter');
         const menu = diana.form.locator('.menu-dropdown');
         await expect(menu).toBeVisible();
-        await page.keyboard.press('Tab');
+        // To the first entry, which is a link: in WebKit, Tab would leave the menu instead.
+        if (browserName !== 'webkit') await page.keyboard.press('Tab');
         await page.keyboard.press('Escape');
         await expect(menu).toBeHidden();
         await expect(button).toBeFocused();

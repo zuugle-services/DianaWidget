@@ -1,25 +1,33 @@
+import type { Page } from '@playwright/test';
 import { activityConfig, activityObject, connectionsResponse, noConnectionsResponse, SHARE_ID, shareResponse, TODAY, TOMORROW } from './support/fixtures';
 import { expect, test } from './support/widget';
 
 const SHARED = { query: `?diana-share=${SHARE_ID}` };
 
+/** A browser without a share sheet. Keeps what is copied: only Chromium lets a test read the clipboard. */
+const copyOnly = (page: Page) => page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { value: {
+        writeText: async (text: string) => { (window as unknown as { copied: string }).copied = text; },
+    } });
+});
+const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied: string }).copied);
+
 test.describe('sharing', () => {
-    test('the share menu item creates a link and copies it', async ({ diana, page, context }) => {
-        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-        await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: undefined }); });
+    test('the share menu item creates a link and copies it', async ({ diana, page }) => {
+        await copyOnly(page);
         await diana.mount({ ...activityConfig, shareURLPrefix: 'https://planner.example.org/trip?lang=en' });
         await diana.search();
         const menu = await diana.openMenu(diana.results);
         await menu.getByText('Share').click();
         await expect(page.locator('#resultsInfoContainer')).toHaveText('Share URL copied to clipboard!');
-        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://planner.example.org/trip?lang=en&diana-share=${SHARE_ID}`);
+        expect(await copied(page)).toBe(`https://planner.example.org/trip?lang=en&diana-share=${SHARE_ID}`);
         const created = diana.requests.find(({ endpoint }) => endpoint === 'share-create')!.request.postDataJSON();
         expect(created).toMatchObject({ origin: 'Salzburg Hauptbahnhof', date: TODAY, to_connection_start_time: `${TODAY}T07:10:00Z` });
     });
 
-    test('a shareURLPrefix without a host creates a link on this site', async ({ diana, page, context }) => {
-        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-        await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: undefined }); });
+    test('a shareURLPrefix without a host creates a link on this site', async ({ diana, page }) => {
+        await copyOnly(page);
         // Like the API: only a complete URL is accepted.
         diana.mock('share-create', (request) => /^https?:\/\//.test(request.postDataJSON().shareURLPrefix)
             ? { status: 201, body: { shareId: SHARE_ID } }
@@ -32,7 +40,7 @@ test.describe('sharing', () => {
         const { origin } = new URL(page.url());
         const created = diana.requests.find(({ endpoint }) => endpoint === 'share-create')!.request.postDataJSON();
         expect(created.shareURLPrefix).toBe(`${origin}/tour?lang=en`);
-        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/tour?lang=en&diana-share=${SHARE_ID}`);
+        expect(await copied(page)).toBe(`${origin}/tour?lang=en&diana-share=${SHARE_ID}`);
     });
 
     test('share: false disables the menu item', async ({ diana }) => {

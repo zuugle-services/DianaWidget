@@ -1,6 +1,6 @@
 name: CI
 
-# The same checks as `npm run check` (lint, types, tests, production build). The git hook can be skipped with
+# The same checks as `npm run check` (lint, types, tests, production build), and the browser tests. The git hook can be skipped with
 # --no-verify; this cannot. PR title and protected-path checks live in pr-guards.yml (they re-run on
 # title/label edits, these don't).
 #
@@ -51,3 +51,35 @@ jobs:
               echo "| $f | $(du -h "$f" | cut -f1) | $(gzip -c "$f" | wc -c | numfmt --to=iec) |"
             done
           } >> "$GITHUB_STEP_SUMMARY"
+
+  browsers:
+    name: browser tests (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+
+      - name: Production build
+        run: npm run build
+
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Browser cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ matrix.browser }}
+
+      # Downloads the browser only if it is not in the cache; the system packages are always installed.
+      - name: Install the browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Browser tests
+        run: npm run test:e2e -- --project=${{ matrix.browser }}
