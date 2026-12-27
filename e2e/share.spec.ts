@@ -43,6 +43,28 @@ test.describe('sharing', () => {
         expect(await copied(page)).toBe(`${origin}/tour?lang=en&diana-share=${SHARE_ID}`);
     });
 
+    test('without a shareURLPrefix the link is the address of the page without its query and hash, and opens there', async ({ diana, page }) => {
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'share', { value: undefined });
+            Object.defineProperty(navigator, 'clipboard', { value: {
+                writeText: async (text: string) => { (window as unknown as { copied: string }).copied = text; },
+            } });
+        });
+        await diana.mount(activityConfig, { query: '?utm_source=mail&session=1#planner' });
+        await diana.search();
+        const menu = await diana.openMenu(diana.results);
+        await menu.getByText('Share').click();
+        await expect(page.locator('#resultsInfoContainer')).toHaveText('Share URL copied to clipboard!');
+        const { origin } = new URL(page.url());
+        const link = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+        expect(link).toBe(`${origin}/?diana-share=${SHARE_ID}`);
+        const created = diana.requests.find(({ endpoint }) => endpoint === 'share-create')!.request.postDataJSON();
+        expect(created.shareURLPrefix).toBe(`${origin}/`);
+        await diana.mount(activityConfig, { query: new URL(link).search });
+        await expect(diana.results).toBeVisible();
+        await expect(page.locator('#shareInfoBanner')).toContainText('Untersberg Valley Station');
+    });
+
     test('share: false disables the menu item', async ({ diana }) => {
         await diana.mount({ ...activityConfig, share: false });
         await diana.search();

@@ -273,7 +273,7 @@ const scenarios = {
     },
     vibrant: {
         title: "Festival planner",
-        text: "An evening festival on the Donauinsel with a start date fixed by overrideActivityStartDate (2025-07-18, in the past), display names for the stage and an end as late as 23:59.",
+        text: "An evening festival on the Donauinsel with a start date fixed by overrideActivityStartDate (2025-07-18, in the past, so the widget ignores it and warns in the console), display names for the stage and an end as late as 23:59.",
         checks: ["The overridden date in the past is handled", "\"Festival Main Stage\" is shown instead of the address", "Late returns around midnight are offered"],
     },
     errortesting: {
@@ -309,7 +309,9 @@ let currentWidgetInstance = null;
 
 function initializeWidget(key) {
     const card = $("#widgetCard");
-    // A fresh container each time, so nothing of the previous widget is left behind.
+    currentWidgetInstance?.destroy();
+    currentWidgetInstance = null;
+    // A fresh container each time: its class sets the theme of the scenario.
     card.innerHTML = `<div id="dianaWidgetContainer" class="${scenarios[key].theme || ""}"></div>`;
     if (!window.DianaWidget) {
         card.innerHTML = '<p class="widget-error">Error: the DianaWidget dev bundle could not be loaded.</p>';

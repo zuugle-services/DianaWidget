@@ -24,6 +24,8 @@ export interface DateFieldOptions {
     /** Element the calendar overlay is placed in (covers the whole widget). */
     overlayContainer: HTMLElement;
     onChange: (value: RangeValue) => void;
+    /** Aborted when the widget is removed. */
+    signal: AbortSignal;
 }
 
 /**
@@ -57,7 +59,9 @@ export class DateField {
         this.root.addEventListener('pointerdown', () => { this.fromKeyboard = false; });
         this.root.addEventListener('click', (e) => this._handleClick(e as MouseEvent));
         if (typeof ResizeObserver !== 'undefined') {
-            new ResizeObserver(() => this._positionPill(false)).observe(this.root);
+            const observer = new ResizeObserver(() => this._positionPill(false));
+            observer.observe(this.root);
+            options.signal.addEventListener('abort', () => observer.disconnect());
         }
     }
 

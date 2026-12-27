@@ -42,10 +42,10 @@ function leg(overrides: Partial<ConnectionElement>): ConnectionElement {
 function journey(): ConnectionElement[] {
     return [
         leg({type: 'WALK', from_location: 'Home', to_location: 'Wien Hbf', departure_time: '2026-10-19T07:00:00Z', arrival_time: '2026-10-19T07:10:00Z'}),
-        leg({vehicle_type: '1', vehicle_name: 'CJX 22923', direction: 'Payerbach', from_location: 'Wien Hbf', to_location: 'Payerbach',
+        leg({vehicle_type: 1, vehicle_name: 'CJX 22923', direction: 'Payerbach', from_location: 'Wien Hbf', to_location: 'Payerbach',
             platform_orig: '2', platform_dest: '1', n_intermediate_stops: 9, departure_time: '2026-10-19T07:10:00Z', arrival_time: '2026-10-19T08:06:00Z'}),
         leg({type: 'TRSF', from_location: 'Payerbach', to_location: 'Payerbach', departure_time: '2026-10-19T08:06:00Z', arrival_time: '2026-10-19T08:08:00Z'}),
-        leg({vehicle_type: '2', vehicle_name: 'Bus 341', direction: 'Hirschwang', from_location: 'Payerbach', to_location: 'Hirschwang',
+        leg({vehicle_type: 2, vehicle_name: 'Bus 341', direction: 'Hirschwang', from_location: 'Payerbach', to_location: 'Hirschwang',
             platform_orig: 'A', n_intermediate_stops: 12, departure_time: '2026-10-19T08:20:00Z', arrival_time: '2026-10-19T08:34:00Z'}),
     ];
 }
@@ -128,7 +128,7 @@ describe('connection details timeline', () => {
 
     it('escapes provider names', () => {
         const unsafe = makeRenderer().renderConnectionDetails(
-            [connection([leg({vehicle_type: '2', vehicle_name: '<b>8</b>', direction: '<i>x</i>', from_location: 'A&B', to_location: 'C'})])],
+            [connection([leg({vehicle_type: 2, vehicle_name: '<b>8</b>', direction: '<i>x</i>', from_location: 'A&B', to_location: 'C'})])],
             'to', noWait, {});
         expect(unsafe).not.toContain('<b>8</b>');
         expect(unsafe).not.toContain('<i>x</i>');
@@ -277,14 +277,14 @@ describe('on-demand legs without booking rules', () => {
     };
 
     it('name a timetabled on-demand service (type 10) "Bedarfsverkehr" and say it may need booking', () => {
-        const text = textOf(render({vehicle_type: '10', vehicle_name: 'Rufbus 341'}));
+        const text = textOf(render({vehicle_type: 10, vehicle_name: 'Rufbus 341'}));
         expect(text).toContain('Bedarfsverkehr Rufbus 341');
         expect(text).not.toContain('Taxi');
         expect(text).toContain('gebucht werden');
     });
 
     it('treat a GTFS-Flex leg as on-demand whatever its vehicle type', () => {
-        const html = render({vehicle_type: '2', vehicle_name: 'Rufbus Ybbstal', flex: {name: 'Rufbus Ybbstal'}});
+        const html = render({vehicle_type: 2, vehicle_name: 'Rufbus Ybbstal', flex: {name: 'Rufbus Ybbstal'}});
         expect(textOf(html)).toContain('Bedarfsverkehr Rufbus Ybbstal');
         expect(html).toContain('leg-flex');
     });

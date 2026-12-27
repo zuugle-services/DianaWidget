@@ -448,7 +448,8 @@ function showActivity(key) {
     $("#plannerNote").textContent = page.note;
     document.title = `${page.kicker.replace(/:$/, "")} · Diana GreenConnect Demo`;
 
-    // A fresh container per activity, so nothing of the previous widget is left behind.
+    currentWidgetInstance?.destroy();
+    currentWidgetInstance = null;
     const card = $("#widgetCard");
     card.innerHTML = '<div id="dianaWidgetContainer"></div>';
     if (window.DianaWidget) {

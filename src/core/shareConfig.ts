@@ -170,6 +170,17 @@ export function applySharedActivityToConfig(activity: ActivityObject, share: Sha
 }
 
 /**
+ * What a share link starts with when the host set no shareURLPrefix: the page without its query
+ * and hash, which may hold campaign parameters or a visitor's session.
+ */
+export function defaultShareUrlPrefix(pageUrl: string): string {
+    const url = new URL(pageUrl);
+    url.search = '';
+    url.hash = '';
+    return url.toString();
+}
+
+/**
  * Creates a URL from the prefix, sets diana-share search param.
  */
 export function buildShareUrl(prefix: string, shareId: string): string {

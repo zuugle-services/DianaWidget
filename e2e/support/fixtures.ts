@@ -58,9 +58,6 @@ export function suggestionsFor(query: string): { features: Suggestion[] } {
     return { features: PLACES.filter((place) => place.diana_properties.display_name.toLowerCase().includes(query.toLowerCase())) };
 }
 
-/** vehicle_type is an integer in responses, although the type says string. */
-const vehicle = (id: number) => id as unknown as string;
-
 const at = (date: string, time: string) => `${date}T${time}:00Z`;
 
 const addMinutes = (iso: string, minutes: number) =>
@@ -90,13 +87,13 @@ export function trip({ id, start, from, to, extra, train, bus }: TripOptions): C
         connection_elements: [
             { type: 'WALK', from_location: from, to_location: 'Central Station', departure_time: start, arrival_time: t(8), duration: 8, realtime: false },
             {
-                type: 'JNY', vehicle_type: vehicle(1), vehicle_name: 'S3', direction: 'Golling-Abtenau', n_intermediate_stops: 4,
+                type: 'JNY', vehicle_type: 1, vehicle_name: 'S3', direction: 'Golling-Abtenau', n_intermediate_stops: 4,
                 from_location: 'Central Station', to_location: 'Hallein Bahnhof', platform_orig: '4', platform_dest: '2',
                 departure_time: t(8), arrival_time: t(38), duration: 30, realtime: false, ...train,
             },
             { type: 'TRSF', from_location: 'Hallein Bahnhof', to_location: 'Hallein Bahnhof', departure_time: t(38), arrival_time: t(45), duration: 7, realtime: false },
             {
-                type: 'JNY', vehicle_type: vehicle(2), vehicle_name: 'Bus 41', direction: 'Berchtesgaden', n_intermediate_stops: 7,
+                type: 'JNY', vehicle_type: 2, vehicle_name: 'Bus 41', direction: 'Berchtesgaden', n_intermediate_stops: 7,
                 from_location: 'Hallein Bahnhof', to_location: 'Valley Station', platform_orig: 'B',
                 departure_time: t(45), arrival_time: t(85), duration: 40, realtime: false, ...bus,
             },

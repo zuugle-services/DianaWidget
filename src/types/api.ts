@@ -47,14 +47,8 @@ export interface ConnectionElement {
     /** Coordinates of the arrival location */
     readonly to_location_coordinates?: { readonly lat: number; readonly lon: number };
 
-    /** External ID of the origin stop as returned by the provider */
-    readonly ext_id_orig?: string;
-
-    /** External ID of the destination stop as returned by the provider */
-    readonly ext_id_dest?: string;
-
-    /** Vehicle type for journey legs */
-    readonly vehicle_type?: string;
+    /** Vehicle type of a JNY leg: an ID of the API's vehicle type table (1 = train, 2 = bus, ...) */
+    readonly vehicle_type?: number;
     
     /** Vehicle name/line name */
     readonly vehicle_name?: string;
@@ -101,6 +95,15 @@ export interface ConnectionElement {
     /** True for an extra trip that is not in the timetable */
     readonly additional_service?: boolean;
     
+    /** Path of the leg as an encoded polyline (precision 5); only with `include_shapes=true` */
+    readonly shape?: string;
+
+    /** False when `shape` is a straight-line approximation; only with `include_shapes=true` */
+    readonly shape_precise?: boolean;
+
+    /** Stops between the leg's start and end; only with `include_stops=true` */
+    readonly stops?: readonly IntermediateStop[];
+
     /** Alerts/warnings for this element */
     readonly alerts?: readonly TransportAlert[];
 
@@ -165,58 +168,24 @@ export function isTransferElement(element: ConnectionElement): element is Connec
     return element.type === 'TRSF';
 }
 
-/**
- * Transport leg in a connection (legacy interface)
- * @deprecated Use ConnectionElement instead
- */
-export interface TransportLeg {
-    /** Leg type (e.g., 'WALK', 'TRSF', or vehicle type number) */
-    readonly type: string | number;
-    
-    /** Start timestamp (ISO 8601) */
-    readonly start_timestamp: string;
-    
-    /** End timestamp (ISO 8601) */
-    readonly end_timestamp: string;
-    
-    /** Start location name */
-    readonly start_location?: string;
-    
-    /** End location name */
-    readonly end_location?: string;
-    
-    /** Line/route name */
-    readonly line_name?: string;
-    
-    /** Direction/destination */
-    readonly direction?: string;
-    
-    /** Platform at start */
-    readonly platform_start?: string;
-    
-    /** Platform at end */
-    readonly platform_end?: string;
-    
-    /** Number of stops */
-    readonly stops?: number;
-    
-    /** Duration in minutes */
-    readonly duration_minutes?: number;
-    
-    /** Whether this is a realtime connection */
-    readonly is_realtime?: boolean;
-    
-    /** Realtime start timestamp if different from scheduled */
-    readonly realtime_start_timestamp?: string;
-    
-    /** Realtime end timestamp if different from scheduled */
-    readonly realtime_end_timestamp?: string;
-    
-    /** Alerts/warnings for this leg */
-    readonly alerts?: readonly TransportAlert[];
-    
-    /** Ticket purchase URL */
-    readonly ticket_url?: string;
+/** A stop between a leg's start and end. The scheduled times and delays are only present on realtime legs. */
+export interface IntermediateStop {
+    readonly name: string;
+    readonly lat: number;
+    readonly lon: number;
+    /** Actual times (ISO 8601, UTC) */
+    readonly arrival_time?: string;
+    readonly departure_time?: string;
+    readonly arrival_time_scheduled?: string;
+    readonly departure_time_scheduled?: string;
+    /** Minutes, negative = early */
+    readonly arrival_delay?: number;
+    readonly departure_delay?: number;
+    readonly platform?: string;
+    /** Only present when the live platform differs */
+    readonly platform_scheduled?: string;
+    /** True when the vehicle no longer halts here */
+    readonly cancelled?: boolean;
 }
 
 /** Display severity of an alert, derived by the backend from the feed */
@@ -323,11 +292,8 @@ export interface TicketUrls {
  * Connection object representing a journey
  */
 export interface Connection {
-    /** Unique identifier */
-    readonly id?: string;
-    
-    /** Connection ID from API */
-    readonly connection_id?: string | number;
+    /** Identifies the connection within its list (not an array index) */
+    readonly connection_id?: number;
     
     /** Connection start timestamp (ISO 8601) */
     readonly connection_start_timestamp: string;
@@ -335,32 +301,11 @@ export interface Connection {
     /** Connection end timestamp (ISO 8601) */
     readonly connection_end_timestamp: string;
     
-    /** Start location name */
-    readonly start_location?: string;
-    
-    /** End location name */
-    readonly end_location?: string;
-    
-    /** Total duration in minutes */
-    readonly duration_minutes?: number;
-    
     /** Number of transfers */
-    readonly transfers?: number;
-    
-    /** Number of transfers (API field name) */
     readonly connection_transfers?: number;
     
     /** Individual elements/legs of the connection */
     connection_elements?: ConnectionElement[];
-    
-    /** Individual legs of the connection (legacy) */
-    legs?: TransportLeg[];
-    
-    /** Score for ranking */
-    readonly score?: number;
-    
-    /** Whether this is a recommended connection */
-    readonly is_recommended?: boolean;
     
     /** Whether this is an "anytime" connection (flexible timing) */
     readonly connection_anytime?: boolean;
@@ -409,15 +354,6 @@ export interface Suggestion {
     
     /** Geometry with coordinates */
     readonly geometry: SuggestionGeometry;
-    
-    /** Legacy: Display name */
-    readonly name?: string;
-    
-    /** Legacy: Latitude */
-    readonly lat?: string | number;
-    
-    /** Legacy: Longitude */
-    readonly lon?: string | number;
 }
 
 /**
@@ -459,32 +395,33 @@ export interface ActivityObject {
 }
 
 /**
+ * Both directions of a /connections response. A scroll request leaves one direction out: its list
+ * is empty and its other fields are null.
+ */
+export interface ConnectionLists {
+    readonly to_activity: Connection[];
+    readonly from_activity: Connection[];
+    /** `connection_id` of the recommended connection (not an array index) */
+    readonly recommended_to_activity_connection?: number | null;
+    readonly recommended_from_activity_connection?: number | null;
+    /** Whether there are earlier or later connections to load; null when this request cannot tell */
+    readonly has_more_before_to_activity?: boolean | null;
+    readonly has_more_after_to_activity?: boolean | null;
+    readonly has_more_before_from_activity?: boolean | null;
+    readonly has_more_after_from_activity?: boolean | null;
+}
+
+/**
  * API response for connection search
  */
 export interface ConnectionSearchResponse {
-    /** Connections to the activity */
-    readonly to_connections?: readonly Connection[];
-
-    /** Connections from the activity */
-    readonly from_connections?: readonly Connection[];
-
-    /** Recommended to-connection index */
-    readonly recommended_to_index?: number;
-
-    /** Recommended from-connection index */
-    readonly recommended_from_index?: number;
+    readonly connections: ConnectionLists;
 
     /** Canonical activity object */
     readonly activity?: ActivityObject;
 
     /** Whether a billable realtime routing provider answered; accounting only, not displayed */
     readonly realtime_provider_used?: boolean;
-
-    /** Error code if any */
-    readonly error_code?: string | number;
-
-    /** Error message if any */
-    readonly error_message?: string;
 
     /** Shared journey block; present only in bundled mode (?share_id=...) */
     readonly shared_journey?: SharedJourneyBlock | null;
@@ -508,7 +445,7 @@ export interface JourneySearchResponse {
 }
 
 /**
- * API response for address autocomplete (GeoJSON FeatureCollection)
+ * API response for address autocomplete and reverse geocoding (GeoJSON FeatureCollection)
  */
 export interface AutocompleteResponse {
     /** GeoJSON features array */
@@ -589,12 +526,9 @@ export interface SharedJourneyBlock {
  * API error response
  */
 export interface ApiErrorResponse {
-    /** Error code */
-    readonly error_code?: string | number;
-    
-    /** Error message */
-    readonly error_message?: string;
-    
-    /** Detail message */
-    readonly detail?: string;
+    /** Error message (English) */
+    readonly error?: string;
+
+    /** Error code, e.g. "4001"; the widget has its own text for most of them */
+    readonly code?: string;
 }

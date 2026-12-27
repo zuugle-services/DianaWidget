@@ -35,7 +35,7 @@ function ctx(language: Language = 'EN'): LegInfoContext {
 function delayedTrain(overrides: Partial<ConnectionElement> = {}): ConnectionElement {
     return {
         type: 'JNY',
-        vehicle_type: '1',
+        vehicle_type: 1,
         vehicle_name: 'REX 7',
         direction: 'Payerbach',
         from_location: 'Wien Hbf',
@@ -68,7 +68,7 @@ function walk(overrides: Partial<ConnectionElement> = {}): ConnectionElement {
 function bus(overrides: Partial<ConnectionElement> = {}): ConnectionElement {
     return {
         type: 'JNY',
-        vehicle_type: '2',
+        vehicle_type: 2,
         vehicle_name: '341',
         direction: 'Prein',
         from_location: 'Payerbach Bus',
