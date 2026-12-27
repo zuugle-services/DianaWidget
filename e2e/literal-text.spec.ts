@@ -130,8 +130,8 @@ for (const { kind, text } of TEXTS) {
         test('the stops of a trip', async ({ diana, page }) => {
             diana.mock('connections', () => {
                 const body = connectionsResponse(TODAY);
-                for (const { connection_elements: legs } of body.connections.to_activity) legs!.at(-1)!.to_location = `${text} arrival`;
-                for (const { connection_elements: legs } of body.connections.from_activity) legs![0].from_location = `${text} departure`;
+                for (const { connection_elements: legs } of body.connections.to_activity) Object.assign(legs!.at(-1)!, { to_location: `${text} arrival` });
+                for (const { connection_elements: legs } of body.connections.from_activity) Object.assign(legs![0], { from_location: `${text} departure` });
                 return { body };
             });
             await diana.mount(activityConfig);

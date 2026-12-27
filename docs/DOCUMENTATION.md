@@ -344,7 +344,7 @@ These fields must be provided in the configuration object for the widget to init
 
 | Option                      | Type          | Description                                                                                                                   | Example                                   |
 |:----------------------------|:--------------|:------------------------------------------------------------------------------------------------------------------------------|:------------------------------------------|
-| `activityName`              | String        | Name of the activity. Sent with every search (the API rejects a search without it) and shown in the widget header and as the destination in the form (unless `destinationInputName` is set). | `"Hiking Trip"`                           |
+| `activityName`              | String        | Name of the activity. Sent with every search (the API rejects a search without it) and shown in the widget header and as the destination in the form (unless `destinationInputName` is set). Also the name of the place in the timeline and the details when `activityStartLocationDisplayName` or `activityEndLocationDisplayName` is not set. | `"Hiking Trip"`                           |
 | `activityStartLocation`     | String        | Coordinates (`lat,lon`) or address string for the activity start location.                                                    | `"47.72620173410345, 13.042174020936743"` |
 | `activityStartLocationType` | String        | Type of the start location. Valid types: `"coordinates"`, `"coord"`, `"coords"`, `"address"`, `"station"`.                    | `"coordinates"`                           |
 | `activityEndLocation`       | String        | Coordinates (`lat,lon`) or address string for the activity end location.                                                      | `"47.70487271915757, 13.038710343883247"` |
@@ -375,7 +375,7 @@ In journey mode (`mode: 'journey'`) none of these fields are required, only `api
 | `activityEndTimeLabel`             | String           | `null`                              | Custom label for the activity end time displayed in the results view (defaults to localized "Activity End" or similar).                                                                                                                                  | `"Tour Ends"`                                     |
 | `apiBaseUrl`                       | String           | `"https://api.zuugle-services.net"` | Base URL for the Zuugle Services API.                                                                                                                                                                                                                    | `"http://localhost:8000/"`                        |
 | `apiToken`                         | String           | `null`                              | **Required.** API token for authenticating with Zuugle Services. **This MUST be a server-obtained Access Token.** See [Apply for Access & Security Process](#apply-for-access--security-process).                                                        | `"your-server-obtained-access-token"`             |
-| `language`                         | String           | `"EN"`                              | Language for the widget UI. Supported values: `"EN"`, `"DE"`, `"FR"`, `"IT"`, `"TH"`, or `"ES"`. Case-insensitive (both `"en"` and `"EN"` work). Falls back to `EN` if an unsupported language is provided.                                              | `"DE"` or `"de"`                                  |
+| `language`                         | String           | `"EN"`                              | Language for the widget UI. Supported values: `"EN"`, `"DE"`, `"FR"`, `"IT"`, `"TH"`, or `"ES"`. Case-insensitive (both `"en"` and `"EN"` work). Falls back to `EN` if an unsupported language is provided. Address suggestions follow the visitor's browser language instead. | `"DE"` or `"de"`                                  |
 | `cacheUserStartLocation`           | Boolean/Function | `true`                              | If `true`, the user's last entered start location (address and coordinates) will be cached in the browser's localStorage. Can also be a callback function that returns a boolean value to dynamically determine if caching should be enabled.            | `false` or `() => shouldCache()`                  |
 | `userStartLocationCacheTTLMinutes` | Number           | `15`                                | Time in minutes for how long the cached user start location remains valid. After this period, the cached value is ignored.                                                                                                                               | `120` (for 2 hours)                               |
 | `overrideUserStartLocation`        | String           | `null`                              | A specific start location (address, station name or "latitude,longitude" string) to pre-fill the origin input. This value bypasses any cached location.                                                                                                         | `"Vienna Central Station"` or `"48.2082,16.3738"` |
@@ -730,14 +730,29 @@ If your site sends a `Content-Security-Policy` header, the widget needs these so
 | `img-src`     | `data:`                             | The icons of the date dropdown (`dateList` / `openingHours`). |
 | `connect-src` | `https://api.zuugle-services.net`   | The API requests. The host of `apiBaseUrl` instead if you set that option. |
 
-As a header (add what the rest of your page needs):
+The script that sets the config and calls `new window.DianaWidget(...)` is yours, and `script-src` has to allow it too.
+Which header fits depends on where that script is; add what the rest of your page needs.
+
+**Inline in the page**, as in the examples here: give each of these script tags a nonce, a new
+random value for every response, and name the same value in the header.
+
+```html
+<script nonce="RANDOM_VALUE">
+  window.dianaActivityConfig = { /* ... */ };
+  new window.DianaWidget(window.dianaActivityConfig, "dianaWidgetContainer");
+</script>
+```
+
+```
+Content-Security-Policy: script-src 'self' 'nonce-RANDOM_VALUE' https://diana.zuugle-services.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://api.zuugle-services.net
+```
+
+**In a file on your site:** no nonce needed. This header blocks inline scripts.
 
 ```
 Content-Security-Policy: script-src 'self' https://diana.zuugle-services.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://api.zuugle-services.net
 ```
 
-* The script that sets the config and calls `new window.DianaWidget(...)` is yours. If it is inline, as in the examples
-  here, `script-src` also has to allow it, with a nonce or hash of your own; or move it to a file on your site.
 * The widget has no nonce option: it cannot put a nonce on the styles it creates. Do not add a nonce or hash to
   `style-src` either, because browsers then ignore `'unsafe-inline'` and block the widget's styles.
 
@@ -948,24 +963,23 @@ All types are exported from `src/types/index.ts`:
 **State Types**
 * `WidgetState` - Internal widget state interface
 * `ActivityTimes` - Activity time window configuration
-* `PreselectTimes` - Preselected time values
 
 **API Response Types**
 * `Connection` - A transit connection with legs/elements
 * `ConnectionElement` - Individual segment of a journey (walk, transfer, or vehicle)
 * `ConnectionElementType` - Type of connection element (`'WALK' | 'TRSF' | 'JNY'`)
-* `TransportLeg` - Legacy transport leg interface (deprecated, use `ConnectionElement`)
+* `IntermediateStop` - A stop between the start and end of a leg
 * `TransportAlert` - Alert/warning for a connection segment (with `severity`, `scope`, optional `url` and validity periods)
 * `FlexInfo` - On-demand (GTFS-Flex) service details of a leg (service name, pickup/drop-off windows)
 * `LegBooking` / `BookingRule` - Booking requirements of a leg (GTFS-Flex booking rules with booking window)
 * `Suggestion` - Address autocomplete suggestion (GeoJSON Feature)
 * `SuggestionProperties` - Properties of a suggestion
 * `SuggestionGeometry` - Geometry of a suggestion
-* `ConnectionSearchResponse` - API response for connection search
-* `AutocompleteResponse` - API response for address autocomplete
+* `ConnectionSearchResponse` / `ConnectionLists` - API response for connection search / its connections in both directions
+* `AutocompleteResponse` - API response for address autocomplete and reverse geocoding
 * `ShareDataResponse` - API response for share data
 * `CreateShareResponse` - API response for creating a share link
-* `ApiErrorResponse` - API error response structure
+* `ApiErrorResponse` - API error response (`error` text and `code`)
 
 **Translation Types**
 * `Translations` - Complete translation object

@@ -10,7 +10,8 @@ import type {
     JourneySearchResponse,
     ShareDataResponse,
     CreateShareResponse,
-    Suggestion
+    AutocompleteResponse,
+    ApiErrorResponse
 } from '../types';
 
 /**
@@ -42,29 +43,11 @@ export type SessionExpiredHandler = () => void;
 export type TokenRefreshCallback = () => Promise<string | void>;
 
 /**
- * Response type for address autocomplete endpoint
- */
-export interface AddressSuggestionsResponse {
-    /** List of suggestions as GeoJSON Features */
-    readonly features: readonly Suggestion[];
-}
-
-/**
- * Response type for reverse geocode endpoint (same GeoJSON FeatureCollection as autocomplete)
- */
-export interface ReverseGeocodeResponse {
-    /** GeoJSON features array — contains exactly one result */
-    readonly features?: readonly import('../types').Suggestion[];
-}
-
-/**
  * Response type for ticketshop link generation
  */
 export interface TicketshopLinkResponse {
-    /** The generated ticketshop URL */
-    readonly url?: string;
-    /** Error message if generation failed */
-    readonly error?: string;
+    /** Opens the ticket shop */
+    readonly ticketshop_url?: string;
 };
 
 /**
@@ -185,7 +168,7 @@ export class ApiService {
      * @param query - Search query
      * @returns Promise resolving to suggestion data
      */
-    async fetchAddressSuggestions(query: string): Promise<AddressSuggestionsResponse> {
+    async fetchAddressSuggestions(query: string): Promise<AutocompleteResponse> {
         const fetchLang = navigator.language.split("-")[0];
         const response = await this.fetch(
             `${this.config.apiBaseUrl}/address-autocomplete?q=${encodeURIComponent(query)}&lang=${fetchLang}`
@@ -199,7 +182,7 @@ export class ApiService {
      * @param longitude - Longitude coordinate
      * @returns Promise resolving to geocode data
      */
-    async fetchReverseGeocode(latitude: number, longitude: number): Promise<ReverseGeocodeResponse> {
+    async fetchReverseGeocode(latitude: number, longitude: number): Promise<AutocompleteResponse> {
         const response = await this.fetch(
             `${this.config.apiBaseUrl}/reverse-geocode?lat=${latitude}&lon=${longitude}`
         );
@@ -291,18 +274,10 @@ export class ApiService {
 }
 
 /**
- * Interface for API error body with code
- */
-interface ApiErrorBody {
-    code?: string;
-    error?: string;
-}
-
-/**
  * Type guard to check if error body has a code property
  */
-function hasErrorCode(body: unknown): body is ApiErrorBody {
-    return typeof body === 'object' && body !== null && 'code' in body && typeof (body as ApiErrorBody).code === 'string';
+function hasErrorCode(body: unknown): body is ApiErrorResponse {
+    return typeof body === 'object' && body !== null && 'code' in body && typeof (body as ApiErrorResponse).code === 'string';
 }
 
 /**

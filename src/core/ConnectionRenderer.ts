@@ -143,7 +143,7 @@ export class ConnectionRenderer {
 
         const mainTransports = connection.connection_elements
             .filter(el => el.type === 'JNY' && el.vehicle_type !== undefined)
-            .map(el => ({type: el.vehicle_type as string, realtime: !!el.realtime}));
+            .map(el => ({type: el.vehicle_type as string | number, realtime: !!el.realtime}));
 
         if (connection.connection_anytime || (connection.connection_elements.length > 0 && connection.connection_elements.every(el => el.type === 'WALK'))) {
             if (!mainTransports.some(m => m.type === 'WALK')) {

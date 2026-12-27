@@ -292,7 +292,7 @@ describe('booking', () => {
 
     test('FLEX leg without booking rules shows availability and a booking hint', () => {
         const html = renderLegBooking(leg({
-            vehicle_type: '10',
+            vehicle_type: 10,
             flex: {name: 'RUDI', pickup_window_start: '2026-10-19T06:00:00Z', pickup_window_end: '2026-10-19T19:30:00Z'},
         }), ctx());
         expect(html).toContain('leg-flex');
