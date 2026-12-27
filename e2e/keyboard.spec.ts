@@ -13,8 +13,9 @@ const focused = (page: Page) => page.evaluate(() => {
 /** Puts the starting point for Tab at the beginning of the page, wherever the last click was. */
 const startAtTop = (page: Page) => page.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); });
 
-/** WebKit's Tab key passes over links, like Safari's with its default settings. */
-const reachedByTab = (browserName: string, link: string) => browserName === 'webkit' ? [] : [link];
+/** WebKit's Tab key passes over links, like Safari's with its default settings; only its Linux build does not. */
+const tabSkipsLinks = (browserName: string) => browserName === 'webkit' && process.platform !== 'linux';
+const reachedByTab = (browserName: string, link: string) => tabSkipsLinks(browserName) ? [] : [link];
 
 /** Tabs from the start of the page through the widget and returns the controls in order. */
 async function tabThrough(page: Page): Promise<string[]> {
@@ -183,8 +184,8 @@ test.describe('menu', () => {
         await page.keyboard.press('Enter');
         const menu = diana.form.locator('.menu-dropdown');
         await expect(menu).toBeVisible();
-        // To the first entry, which is a link: in WebKit, Tab would leave the menu instead.
-        if (browserName !== 'webkit') await page.keyboard.press('Tab');
+        // To the first entry, which is a link. Where Tab passes over links it would leave the menu instead.
+        if (!tabSkipsLinks(browserName)) await page.keyboard.press('Tab');
         await page.keyboard.press('Escape');
         await expect(menu).toBeHidden();
         await expect(button).toBeFocused();
