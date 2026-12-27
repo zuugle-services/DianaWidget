@@ -1,8 +1,7 @@
 import { getWidgetHeaderHTML } from './partials/_widgetHeader';
 import { getMenuDropdownHTML } from './partials/_menuDropdown';
 import { getResultsSkeletonHTML } from './partials/_resultsSkeleton';
-import { resolveActivityName } from '../utils';
-import { escapeHtml } from '../core/legInfo';
+import { escapeHtml, resolveActivityName } from '../utils';
 import { isJourneyMode, resolveJourneyTitle } from '../core/journeyMode';
 
 /**

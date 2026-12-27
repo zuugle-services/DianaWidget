@@ -10,7 +10,8 @@
 
 import { convertUTCToLocalTime } from '../datetimeUtils';
 import type { Connection, ConnectionElement } from '../types';
-import { escapeHtml, LEG_INFO_ICONS, type LegInfoContext } from './legInfo';
+import { escapeHtml } from '../utils';
+import { LEG_INFO_ICONS, type LegInfoContext } from './legInfo';
 
 /** ontime: early or at most 1 min late, minor: 2-4 min, major: 5+ min */
 export type DelayLevel = 'ontime' | 'minor' | 'major';

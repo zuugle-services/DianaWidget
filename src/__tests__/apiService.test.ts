@@ -1,7 +1,7 @@
 /**
  * What an embedder finds in the console when the API refuses the token.
  */
-import { ApiService } from '../services/ApiService';
+import { ApiService, isNetworkFailure } from '../services/ApiService';
 
 const TOKEN = 'placeholder-token-1234';
 
@@ -55,5 +55,35 @@ describe('a 401 answer', () => {
         await expect(api.fetchConnections({})).resolves.toEqual({});
         expect(onSessionExpired).not.toHaveBeenCalled();
         expect(error).not.toHaveBeenCalled();
+    });
+});
+
+describe('a connection lost while the answer is still being read', () => {
+    const realFetch = global.fetch;
+    afterEach(() => { global.fetch = realFetch; });
+
+    /** The headers have arrived, the body never does. */
+    const cutOff = (status: number, reason: Error) => new Response(new ReadableStream({
+        start(controller) { controller.error(reason); },
+    }), {status});
+
+    it.each([
+        ['Chromium', 'network error'],
+        ['Firefox', 'Error in input stream'],
+        ['Safari', 'Load failed'],
+    ])('is a network failure in the words of %s', async (_browser, words) => {
+        for (const status of [200, 500]) {
+            global.fetch = jest.fn(async () => cutOff(status, new TypeError(words)));
+            const error = await service().api.fetchConnections({}).catch(reason => reason);
+            expect(error).toBeInstanceOf(TypeError);
+            expect(isNetworkFailure(error)).toBe(true);
+        }
+    });
+
+    it('is not the same as an answer that is not JSON', async () => {
+        global.fetch = jest.fn(async () => new Response('<html>'));
+        const error = await service().api.fetchConnections({}).catch(reason => reason);
+        expect(error.name).toBe('SyntaxError');
+        expect(isNetworkFailure(error)).toBe(false);
     });
 });

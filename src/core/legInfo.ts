@@ -9,6 +9,7 @@
 
 import { DateTime } from 'luxon';
 
+import { escapeHtml } from '../utils';
 import type {
     AlertSeverity,
     AlertTimeRange,
@@ -32,18 +33,8 @@ export interface LegInfoContext {
 }
 
 /* ------------------------------------------------------------------------ */
-/* Escaping & icons                                                          */
+/* Icons                                                                     */
 /* ------------------------------------------------------------------------ */
-
-export function escapeHtml(value: unknown): string {
-    if (value === null || value === undefined) return '';
-    return String(value)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
 
 const svg = (body: string, extraClass = ''): string =>
     `<svg class="leg-info-icon ${extraClass}" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;

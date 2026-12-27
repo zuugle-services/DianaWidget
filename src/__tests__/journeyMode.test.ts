@@ -65,7 +65,7 @@ describe('journey mode config validation', () => {
 
     it('still requires the activity fields in activity mode', () => {
         const {errors} = validateConfig({...DEFAULT_CONFIG, apiToken: 'x'} as WidgetConfig);
-        expect(errors[0]).toContain('Missing required configuration: activityStartLocation');
+        expect(errors[0]).toContain('Missing required configuration: activityName, activityStartLocation');
         expect(DEFAULT_CONFIG.requiredFields).toBe(REQUIRED_CONFIG_FIELDS);
     });
 

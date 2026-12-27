@@ -141,53 +141,55 @@ export function getApiErrorTranslationKey(errorCode: string | number): string {
         1003: 'errors.api.internalError',
         2001: 'errors.api.invalidUserStartCoordinates',
         2002: 'errors.api.geocodeUserStartFailed',
-        2003: 'errors.api.internalError',
+        2003: 'errors.api.addressLookupUnavailable',
         2004: 'errors.api.unsupportedUserStartType',
         2005: 'errors.api.invalidActivityStartCoordinates',
         2006: 'errors.api.geocodeActivityStartFailed',
-        2007: 'errors.api.internalError',
+        2007: 'errors.api.addressLookupUnavailable',
         2008: 'errors.api.unsupportedActivityStartType',
         2009: 'errors.api.invalidActivityEndCoordinates',
         2010: 'errors.api.geocodeActivityEndFailed',
-        2011: 'errors.api.internalError',
+        2011: 'errors.api.addressLookupUnavailable',
         2012: 'errors.api.unsupportedActivityEndType',
         '2017-1': 'errors.api.noToConnectionsFound',
-        '2017-2': 'errors.api.noFromConnectionsFound',
         '2017-2F': 'errors.api.noFromConnectionsFoundFallback',
         '2017-2F-1': 'errors.api.noFromConnectionsFoundFallbackNotToday',
         '2018-1': 'errors.api.toConnectionsNoScore',
-        '2018-2': 'errors.api.fromConnectionsNoScore',
-        '2019-1': 'errors.api.noToConnectionsMergingMightFail',
-        '2019-2': 'errors.api.noFromConnectionsMergingMightFail',
         '2020-1': 'errors.api.noToConnectionsMergingFailed',
-        '2020-2': 'errors.api.noFromConnectionsMergingFailed',
         '2021-1': 'errors.api.noToConnectionsTimeWindow',
-        '2021-2': 'errors.api.noFromConnectionsTimeWindow',
         '2022-1': 'errors.api.noToConnectionsAfterCurrentTime',
         '2023-1': 'errors.api.noToConnectionsFilteredByDuration',
-        '2023-2': 'errors.api.noFromConnectionsFilteredByDuration',
         2024: 'errors.api.noReturnConnectionMatchingIncoming',
-        '2025-1': 'errors.api.internalError',
-        '2025-2': 'errors.api.internalError',
         '2026-1': 'errors.api.internalError',
+        2027: 'errors.api.noStationNearby',
         3001: 'errors.api.internalError',
         3002: 'errors.api.internalError',
-        3003: 'errors.api.internalError',
         3004: 'errors.api.internalError',
         4001: 'errors.api.reverseGeocodeParameterMissing',
         4002: 'errors.api.internalError',
         5001: 'errors.api.sharedLinkInvalid',
         5002: 'errors.api.internalError',
+        5003: 'errors.api.sharedLinkInvalid',
+        5004: 'errors.api.sharedLinkInvalid',
         6001: 'errors.api.monthlyQuotaExceeded',
         6002: 'errors.api.yearlyQuotaExceeded',
+        7001: 'errors.api.noTicketLink',
+        7002: 'errors.api.noTicketLink',
+        7003: 'errors.api.noTicketLink',
+        7004: 'errors.api.noTicketLink',
+        7005: 'errors.api.noTicketLink',
+        7006: 'errors.api.noTicketLink',
+        7007: 'errors.api.noTicketLink',
+        7008: 'errors.api.noTicketLink',
+        7009: 'errors.api.ticketShopUnavailable',
         // /journey (journey mode)
         8001: 'journeyMode.errors.invalidCoordinates',
         8002: 'journeyMode.errors.fromNotFound',
-        8003: 'errors.api.internalError',
+        8003: 'errors.api.addressLookupUnavailable',
         8004: 'errors.api.internalError',
         8005: 'journeyMode.errors.invalidCoordinates',
         8006: 'journeyMode.errors.toNotFound',
-        8007: 'errors.api.internalError',
+        8007: 'errors.api.addressLookupUnavailable',
         8008: 'errors.api.internalError',
         8010: 'errors.api.internalError',
         8011: 'journeyMode.errors.noConnections',
@@ -197,6 +199,17 @@ export function getApiErrorTranslationKey(errorCode: string | number): string {
     return codeMap[errorCode] || 'errors.api.unknown';
 }
 
+
+/** Escapes API-, host- and user-supplied text before it goes into an HTML string. */
+export function escapeHtml(value: unknown): string {
+    if (value === null || value === undefined) return '';
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 /**
  * First value that is a non-blank string, trimmed, or null when there is none.

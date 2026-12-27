@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { activityConfig, connectionsResponse, journeyConfig, noConnectionsResponse, SHARE_ID, TODAY } from './support/fixtures';
+import { activityConfig, connectionsResponse, journeyConfig, noConnectionsResponse, SHARE_ID, TODAY, trip } from './support/fixtures';
 import { expect, test } from './support/widget';
 
 const UNEXPECTED = 'An unexpected error occurred. Please try again.';
@@ -46,6 +46,18 @@ for (const { mode, config, endpoint } of [
             await diana.mount(config);
             await diana.pickPlace(diana.origin, 'Salzburg Haupt');
             if (mode === 'journey') await diana.pickPlace(diana.destination, 'Hallstatt');
+            await diana.searchButton.click();
+            await expect(diana.formError).toHaveText('Received invalid data from the server. Please try again.');
+        });
+
+        test('malformed JSON shows the same message when the browser reports it like Safari', async ({ diana, page }) => {
+            diana.expectConsoleErrors(...SEARCH_ERRORS);
+            await diana.mount(config);
+            await diana.pickPlace(diana.origin, 'Salzburg Haupt');
+            if (mode === 'journey') await diana.pickPlace(diana.destination, 'Hallstatt');
+            await page.evaluate(() => {
+                Response.prototype.json = () => Promise.reject(new DOMException('The string did not match the expected pattern.', 'SyntaxError'));
+            });
             await diana.searchButton.click();
             await expect(diana.formError).toHaveText('Received invalid data from the server. Please try again.');
         });
@@ -234,7 +246,7 @@ test.describe('failures on the results page', () => {
         await diana.search();
         await diana.outbound.click();
         await page.locator('#responseBox').getByRole('button', { name: /Buy Ticket/ }).click();
-        await expect(diana.resultsError).toHaveText(/^(Oops|An unexpected error)/);
+        await expect(diana.resultsError).toHaveText('No ticket link is available for this connection.');
         await expect(page.locator('#responseBox')).toContainText('Train S3');
     });
 
@@ -251,17 +263,70 @@ test.describe('failures on the results page', () => {
         await expect(diana.formError.getByRole('button', { name: 'Reload page' })).toBeVisible();
     });
 
-    test('earlier trips that fail to load only remove the button', async ({ diana, page }) => {
-        diana.expectConsoleErrors(/Scroll fetch error/, /Failed to load resource/);
+    for (const { mode, config, endpoint, isEarlier } of [
+        {
+            mode: 'activity', config: activityConfig, endpoint: 'connections' as const,
+            isEarlier: (url: URL) => url.searchParams.has('to_connections_before'),
+        },
+        {
+            mode: 'journey', config: journeyConfig, endpoint: 'journey' as const,
+            isEarlier: (url: URL) => url.searchParams.get('is_arrival') === 'true',
+        },
+    ]) {
+        for (const { name, reply, message } of [
+            { name: 'fail with an error code', reply: { status: 500, body: { code: '3001' } }, message: INTERNAL },
+            { name: 'are refused because the quota is used up', reply: { status: 429, body: { code: '6001' } }, message: QUOTA },
+            { name: 'time out', reply: { status: 504, body: '<html><body>Gateway Timeout</body></html>' }, message: UNEXPECTED },
+        ]) {
+            test(`earlier trips in ${mode} mode that ${name} show a message, and the button works again`, async ({ diana, page }) => {
+                diana.expectConsoleErrors(/Scroll fetch error/, /Journey paging failed/, /Widget Error/, /Failed to load resource/);
+                const original = diana.handlerOf(endpoint);
+                let down = true;
+                diana.mock(endpoint, (request, url, route) => {
+                    if (!isEarlier(url)) return original(request, url, route);
+                    if (down) return reply;
+                    const early = trip({ id: 7, start: `${TODAY}T06:05:00Z`, from: 'Salzburg Hauptbahnhof', to: 'Hallstatt Markt' });
+                    const body = connectionsResponse(TODAY);
+                    body.connections.to_activity = [early];
+                    return { body: mode === 'journey' ? { connections: [early] } : body };
+                });
+                await diana.mount(config);
+                await diana.search();
+                const earlier = page.getByRole('button', { name: 'Load earlier' });
+                await earlier.click();
+                await expect(diana.resultsError).toHaveText(message);
+                await expect(page.locator('#topSlider button[data-index]')).toHaveCount(3);
+                await expect(diana.outbound).toContainText('08:10');
+                await expect(earlier).toBeEnabled();
+                down = false;
+                await earlier.click();
+                await expect(page.locator('#topSlider button[data-index]')).toHaveCount(4);
+                await expect(diana.resultsError).toBeHidden();
+            });
+        }
+    }
+
+    test('the button goes away when the API knows no earlier trips', async ({ diana, page }) => {
+        diana.expectConsoleErrors(/Failed to load resource/);
         const original = diana.handlerOf('connections');
         diana.mock('connections', (request, url, route) => url.searchParams.has('to_connections_before')
-            ? { status: 500, body: { code: '3001' } }
+            ? { status: 404, body: { code: '2022-1' } }
             : original(request, url, route));
         await diana.mount(activityConfig);
         await diana.search();
         await page.getByRole('button', { name: 'Load earlier' }).click();
         await expect(page.getByRole('button', { name: 'Load earlier' })).toBeHidden();
-        await expect(page.locator('#topSlider button[data-index]')).toHaveCount(3);
+        await expect(diana.resultsError).toBeHidden();
+    });
+
+    test('a ticket shop that is down for a moment asks to try again', async ({ diana, page }) => {
+        diana.expectConsoleErrors(/ticketshop link/, /Widget Error/, /Failed to load resource/);
+        diana.mock('generate-ticketshop-link', () => ({ status: 503, body: { error: 'Unavailable', code: '7009' } }));
+        await diana.mount(activityConfig);
+        await diana.search();
+        await diana.outbound.click();
+        await page.locator('#responseBox').getByRole('button', { name: /Buy Ticket/ }).click();
+        await expect(diana.resultsError).toHaveText('The ticket shop cannot be reached right now. Please try again shortly.');
     });
 });
 
@@ -296,6 +361,51 @@ test.describe('share links that cannot be opened', () => {
         await diana.mount(activityConfig, { query: `?diana-share=${SHARE_ID}` });
         await expect(diana.resultsError).toHaveText(INTERNAL);
     });
+});
+
+/** The answer starts to arrive, then the connection breaks. Every browser words that differently. */
+for (const { browser, words } of [
+    { browser: 'Chromium', words: 'network error' },
+    { browser: 'Firefox', words: 'Error in input stream' },
+    { browser: 'Safari', words: 'Load failed' },
+]) {
+    for (const { mode, config } of [{ mode: 'activity', config: activityConfig }, { mode: 'journey', config: journeyConfig }]) {
+        test(`an answer cut off halfway in ${browser} shows a readable message in ${mode} mode`, async ({ diana, page }) => {
+            diana.expectConsoleErrors(...SEARCH_ERRORS);
+            await diana.mount(config);
+            await diana.pickPlace(diana.origin, 'Salzburg Haupt');
+            if (mode === 'journey') await diana.pickPlace(diana.destination, 'Hallstatt');
+            await page.evaluate((message) => {
+                window.fetch = async () => Object.assign(new Response('{}'), { json: () => Promise.reject(new TypeError(message)) });
+            }, words);
+            await diana.searchButton.click();
+            await expect(diana.formError).toHaveText(UNREACHABLE);
+        });
+    }
+}
+
+test.describe('error details for developers (dev: true)', () => {
+    test('show an answer that is not JSON as it came', async ({ diana }) => {
+        diana.expectConsoleErrors(...SEARCH_ERRORS);
+        diana.mock('connections', () => ({ status: 502, body: '<html><body>Bad Gateway</body></html>' }));
+        await diana.mount({ ...activityConfig, dev: true });
+        await diana.pickPlace(diana.origin, 'Salzburg Haupt');
+        await diana.searchButton.click();
+        await diana.form.locator('.debug-toggle').click();
+        await expect(diana.form.locator('.debug-content pre')).toHaveText('<html><body>Bad Gateway</body></html>');
+    });
+
+    test('name a missing activityName', async ({ diana }) => {
+        diana.expectConsoleErrors(/Configuration Errors/);
+        await diana.mount({ ...activityConfig, activityName: ' ', dev: true });
+        await expect(diana.host.locator('pre')).toContainText('Missing required configuration: activityName');
+    });
+});
+
+test('without an activityName the fallback is shown instead of a form whose searches all fail', async ({ diana }) => {
+    diana.expectConsoleErrors(/Configuration errors found.*activityName/);
+    await diana.mount({ ...activityConfig, activityName: undefined });
+    await expect(diana.host).toContainText('Widget could not be loaded.');
 });
 
 test('a broken configuration shows the fallback', async ({ diana }) => {

@@ -64,7 +64,8 @@ export function validateConfig(config: WidgetConfig): ValidationResult {
     }
 
     // Validate required fields
-    const missingFields = config.requiredFields.filter(field => !config[field]);
+    const isBlank = (value: unknown) => !value || (typeof value === 'string' && !value.trim());
+    const missingFields = config.requiredFields.filter(field => isBlank(config[field]));
     if (config.multiday && !config.activityDurationMinutes) {
         const index = missingFields.indexOf('activityDurationMinutes');
         if (index > -1) {

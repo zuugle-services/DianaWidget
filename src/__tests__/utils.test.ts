@@ -58,8 +58,19 @@ describe('getApiErrorTranslationKey', () => {
 
     it('should return correct translation key for known string error codes', () => {
         expect(getApiErrorTranslationKey('2017-1')).toBe('errors.api.noToConnectionsFound');
-        expect(getApiErrorTranslationKey('2017-2')).toBe('errors.api.noFromConnectionsFound');
+        expect(getApiErrorTranslationKey('2017-2F')).toBe('errors.api.noFromConnectionsFoundFallback');
         expect(getApiErrorTranslationKey('APP_INVALID_DATA')).toBe('errors.api.invalidDataReceived');
+    });
+
+    it.each([
+        ['2027', 'errors.api.noStationNearby'],
+        ['5003', 'errors.api.sharedLinkInvalid'],
+        ['5004', 'errors.api.sharedLinkInvalid'],
+        ['7009', 'errors.api.ticketShopUnavailable'],
+        ...['2003', '2007', '2011', '8003', '8007'].map(code => [code, 'errors.api.addressLookupUnavailable']),
+        ...['7001', '7002', '7003', '7004', '7005', '7006', '7007', '7008'].map(code => [code, 'errors.api.noTicketLink']),
+    ])('has a text for %s', (code, key) => {
+        expect(getApiErrorTranslationKey(code)).toBe(key);
     });
 
     it('should return unknown for unrecognized error codes', () => {

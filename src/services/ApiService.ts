@@ -18,7 +18,7 @@ import type {
  */
 export interface ApiError extends Error {
     isSessionExpired?: boolean;
-    /** The request never got an answer: offline, API unreachable, blocked. */
+    /** The request never got a (complete) answer: offline, API unreachable, blocked, cut off. */
     isNetworkFailure?: boolean;
     response?: Response;
     body?: unknown;
@@ -127,12 +127,13 @@ export class ApiService {
         try {
             response = await fetch(url, fetchOptions);
         } catch (error) {
-            // Every browser words this TypeError differently, so it is marked here.
-            if (error instanceof TypeError) (error as ApiError).isNetworkFailure = true;
-            throw error;
+            throw markNetworkFailure(error);
         }
 
         if (response.ok) {
+            // The connection can still be lost while the caller reads the body.
+            const readJson = response.json.bind(response);
+            response.json = () => readJson().catch((error) => { throw markNetworkFailure(error); });
             return response;
         }
 
@@ -144,10 +145,11 @@ export class ApiService {
         // Create and throw API error
         const error: ApiError = new Error(`API Error: ${response.status} ${response.statusText}`);
         error.response = response;
+        const text = await response.clone().text().catch((lost) => { throw markNetworkFailure(lost); });
         try {
-            error.body = await response.clone().json();
+            error.body = JSON.parse(text);
         } catch (_e) {
-            error.body = await response.clone().text();
+            error.body = text;
         }
         throw error;
     }
@@ -305,12 +307,15 @@ function hasErrorCode(body: unknown): body is ApiErrorBody {
     return typeof body === 'object' && body !== null && 'code' in body && typeof (body as ApiErrorBody).code === 'string';
 }
 
-/**
- * Whether the connection to the API was lost: before an answer came (marked in ApiService.fetch),
- * or, in Chromium, while its body was being read.
- */
+/** Every browser words the TypeError of a lost connection differently, so it is marked where it happens. */
+function markNetworkFailure(error: unknown): unknown {
+    if (error instanceof TypeError) (error as ApiError).isNetworkFailure = true;
+    return error;
+}
+
+/** Whether the connection to the API was lost, before an answer came or while its body was being read. */
 export function isNetworkFailure(error: ApiError): boolean {
-    return error.isNetworkFailure === true || !!error.message?.toLowerCase().includes('failed to fetch');
+    return error.isNetworkFailure === true;
 }
 
 /**

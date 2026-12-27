@@ -31,8 +31,7 @@ import {
 } from './journeyMode';
 import { isConnectionDeparted } from './pastConnections';
 import { dateToIso } from './dateSelection';
-import { formatIsoDay } from '../utils';
-import { escapeHtml } from './legInfo';
+import { escapeHtml, formatIsoDay } from '../utils';
 import type { ApiService, ApiError } from '../services';
 import type { Connection, LocationType, Suggestion } from '../types';
 import type DianaWidget from './widget';
@@ -156,6 +155,7 @@ export class JourneyController {
                 if (!role || role === this.widget._activeLocationField) return;
                 this.closeList(this.widget._activeLocationField);
                 this.widget._activeLocationField = role;
+                this.reopenSuggestions(role);
             };
             ['focus', 'pointerdown', 'keydown', 'input', 'click'].forEach(type => route.addEventListener(type, track, true));
             // Typing replaces a prefilled place: what is sent is then the text (or the next pick).
@@ -297,6 +297,14 @@ export class JourneyController {
         if (!el) return;
         el.textContent = message ?? '';
         el.hidden = !message;
+    }
+
+    /** Back in a field whose text was never matched to a place: offer the places for it again. */
+    private reopenSuggestions(role: JourneyEndpointRole): void {
+        const {input} = this.field(role);
+        const query = input?.value.trim() ?? '';
+        if (!input || !query || query === input.defaultValue.trim() || isEndpointResolved(this.read(role))) return;
+        this.widget.debouncedHandleAddressInput(query);
     }
 
     /** Hides one field's suggestion list without touching the other field's. */
@@ -516,11 +524,7 @@ export class JourneyController {
         const result = await this.api.fetchJourney(params);
         if (!result || !Array.isArray(result.connections)) {
             const apiError: ApiError = new Error(this.t('errors.api.invalidDataReceived'));
-            apiError.response = {
-                json: async () => ({error: 'Invalid connection data', code: 'APP_INVALID_DATA'}),
-                clone() { return this; },
-                status: 500,
-            } as unknown as Response;
+            apiError.body = {error: 'Invalid connection data', code: 'APP_INVALID_DATA'};
             throw apiError;
         }
         return result;
@@ -610,6 +614,7 @@ export class JourneyController {
             return;
         }
 
+        widget.clearMessages();
         if (button) {
             button.disabled = true;
             button.classList.add('loading');
@@ -638,8 +643,13 @@ export class JourneyController {
             const apiError = error as ApiError;
             if (generation !== widget.searchGeneration || apiError.isSessionExpired) return;
             const code = (apiError.body as {code?: string} | undefined)?.code;
-            if (!code || !NO_CONNECTION_CODES.has(String(code))) console.error('Journey paging failed:', error);
-            noMore();
+            if (code && NO_CONNECTION_CODES.has(String(code))) {
+                noMore();
+                return;
+            }
+            // The button stays, so the guest can try again.
+            console.error('Journey paging failed:', error);
+            widget.showError(widget._searchErrorMessage(apiError), 'results', true, apiError.body);
         } finally {
             if (button) {
                 button.disabled = false;

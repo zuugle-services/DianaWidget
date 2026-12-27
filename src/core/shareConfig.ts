@@ -67,6 +67,9 @@ export function resolveShareOrigin(
     return {value: ctx.origin, lat: ctx.originLat, lon: ctx.originLon, fromCache: false};
 }
 
+/** Longest tour a share may describe; anything beyond is no plausible number of days. */
+const MAX_DURATION_DAYS = 365;
+
 /**
  * Maps the activity object fields onto the WidgetConfig.
  */
@@ -84,6 +87,8 @@ export function applySharedActivityToConfig(activity: ActivityObject, share: Sha
         // empty string behind for resolveActivityName() to trip over. An *absent* name is
         // different: it leaves the host page's own config untouched.
         config.activityName = firstNonBlank(activity.name);
+        // A share without a name still opens: the API takes the name from the share.
+        if (!config.activityName) config.requiredFields = config.requiredFields.filter(field => field !== 'activityName');
     }
     if (activity.start_location !== undefined && activity.start_location !== null) {
         config.activityStartLocation = activity.start_location;
@@ -133,13 +138,16 @@ export function applySharedActivityToConfig(activity: ActivityObject, share: Sha
         config.activityDurationMinutes = activity.duration_minutes;
     }
 
-    // The API omits duration_days entirely for single-day activities.
-    const durationDays = activity.duration_days ?? 1;
-    if (durationDays > 1) {
+    // The API omits duration_days for a single day.
+    const sharedDays = activity.duration_days;
+    const durationDays = Number.isInteger(sharedDays) && sharedDays! >= 1 && sharedDays! <= MAX_DURATION_DAYS ? sharedDays! : 1;
+    // Only a tour of several days can go without a duration. It is searched, and so shared, with
+    // 0 minutes, also when the creator picked a single day of it.
+    const hasNoDuration = activity.duration_minutes === 0;
+    if (durationDays > 1 || hasNoDuration) {
         config.multiday = true;
         config.activityDurationDaysFixed = durationDays;
-        // A tour configured without a duration is searched, and so shared, with 0 minutes.
-        if (activity.duration_minutes === 0) config.activityDurationMinutes = undefined;
+        if (hasNoDuration) config.activityDurationMinutes = undefined;
     } else {
         config.multiday = false;
         // Must be cleared, otherwise a fixed duration left over from the host page's own

@@ -7,6 +7,7 @@ import {
     resolveShareOrigin
 } from '../core/shareConfig';
 import { convertLocalTimeToUTC } from '../datetimeUtils';
+import { validateConfig } from '../core/Validator';
 import { DEFAULT_CONFIG } from '../constants/defaults';
 import type { ActivityObject, Connection, ShareDataResponse } from '../types/api';
 import type { WidgetConfig } from '../types/config';
@@ -218,6 +219,27 @@ describe('applySharedActivityToConfig', () => {
             expect(config.activityDurationDaysFixed).toBe(2);
             expect(config.overrideActivityEndDate).toBe('2026-08-25');
         });
+
+        it.each([0, -2, 1.5, 366, 1e9, NaN, '3'])('%p is no sane number of days and is ignored', (duration_days) => {
+            const config = hostConfig();
+            applySharedActivityToConfig(viennaActivity({ duration_days: duration_days as number }), share(), config);
+            expect(config.multiday).toBe(false);
+            expect(config.activityDurationDaysFixed).toBeNull();
+        });
+
+        it('one day without a duration comes from a tour of several days', () => {
+            const config = hostConfig({ apiToken: 'token' });
+            applySharedActivityToConfig(viennaActivity({ duration_minutes: 0 }), share({ dateEnd: '2026-08-24' }), config);
+            expect(config.multiday).toBe(true);
+            expect(config.activityDurationDaysFixed).toBe(1);
+            expect(validateConfig(config).errors).toEqual([]);
+        });
+    });
+
+    it('a share without a name is still valid, as the API takes the name from the share', () => {
+        const config = hostConfig({ apiToken: 'token' });
+        applySharedActivityToConfig(viennaActivity({ name: '' }), share(), config);
+        expect(validateConfig(config).errors).toEqual([]);
     });
 
     describe('date overrides', () => {

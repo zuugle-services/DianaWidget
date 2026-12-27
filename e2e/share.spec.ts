@@ -1,4 +1,4 @@
-import { activityConfig, activityObject, noConnectionsResponse, SHARE_ID, shareResponse, TODAY, TOMORROW } from './support/fixtures';
+import { activityConfig, activityObject, connectionsResponse, noConnectionsResponse, SHARE_ID, shareResponse, TODAY, TOMORROW } from './support/fixtures';
 import { expect, test } from './support/widget';
 
 const SHARED = { query: `?diana-share=${SHARE_ID}` };
@@ -83,6 +83,90 @@ test.describe('opening a share link', () => {
         expect(params.get('date')).toBe(TODAY);
         expect(params.get('activity_duration_days')).toBe('2');
         expect(params.get('activity_duration_minutes')).toBe('0');
+    });
+
+    test('one day of a tour of several days without a duration opens as it was shared', async ({ diana, page }) => {
+        // For a single day the API leaves out duration_days.
+        const activity = { ...activityObject(TODAY), name: 'Hut to Hut Trek', duration_minutes: 0, duration_days: null };
+        diana.mock('share', () => ({ body: shareResponse(TODAY, { dateEnd: TODAY, activity }) }));
+        await diana.mount({ ...activityConfig, activityName: 'Another Activity', activityDurationMinutes: 90 }, SHARED);
+        await expect(diana.results.locator('.widget-header-heading')).toHaveText('Hut to Hut Trek');
+        await expect(page.locator('#topSlider button[data-index]')).toHaveCount(3);
+        const params = diana.lastRequest('connections').searchParams;
+        expect(params.get('share_id')).toBe(SHARE_ID);
+        expect(params.get('activity_duration_days')).toBe('1');
+        expect(params.get('activity_duration_minutes')).toBe('0');
+    });
+
+    for (const { gone, found, text } of [
+        { gone: 'outbound', found: { to_connection_found: false, from_connection_found: true }, text: 'The shared connection to the activity is no longer available.' },
+        { gone: 'return', found: { to_connection_found: null, from_connection_found: false }, text: 'The shared return connection is no longer available.' },
+    ]) {
+        test(`says so when the shared ${gone} connection is gone`, async ({ diana, page }) => {
+            diana.mock('connections', () => ({ body: { ...connectionsResponse(TODAY), shared_journey: found } }));
+            await diana.mount(activityConfig, SHARED);
+            await expect(page.locator('#shareInfoBanner')).toContainText(text);
+            await expect(page.locator('#shareInfoBanner')).toContainText(/no longer available/);
+            expect((await page.locator('#shareInfoBanner').innerText()).match(/no longer available/g)).toHaveLength(1);
+        });
+    }
+
+    test('does not call a connection gone when it was found or never shared', async ({ diana, page }) => {
+        diana.mock('connections', () => ({
+            body: { ...connectionsResponse(TODAY), shared_journey: { to_connection_found: true, from_connection_found: null } },
+        }));
+        await diana.mount(activityConfig, SHARED);
+        await expect(page.locator('#topSlider button[data-index]')).toHaveCount(3);
+        await expect(page.locator('#shareInfoBanner')).not.toContainText('no longer available');
+    });
+
+    test('there is no way back to the form until the journey is there', async ({ diana, page }) => {
+        const release = diana.delay('connections');
+        await diana.mount(activityConfig, SHARED);
+        await expect(page.locator('#resultsSkeleton')).toBeVisible();
+        await expect(page.locator('#backBtn')).toBeHidden();
+        release();
+        await expect(page.locator('#topSlider button[data-index]')).toHaveCount(3);
+        await page.locator('#backBtn').click();
+        await expect(diana.form).toBeVisible();
+    });
+
+    test('a departure point without connections brings back the trip that was picked, and is not remembered', async ({ diana, page }) => {
+        diana.expectConsoleErrors(/Widget Error/);
+        const saved = () => page.evaluate(() => JSON.stringify(localStorage));
+        await diana.mount(activityConfig, SHARED);
+        await page.locator('#topSlider button[data-index="2"]').click();
+        await expect(diana.outbound).toContainText('09:10');
+        const connections = diana.handlerOf('connections');
+        diana.mock('connections', () => ({ body: noConnectionsResponse(TODAY) }));
+        await page.getByRole('button', { name: 'Change' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Change departure point' });
+        await dialog.locator('#shareOriginInput').fill('Hallstatt');
+        await dialog.getByRole('option').first().click();
+        await expect(diana.resultsError).toContainText('The previous journey is still shown.');
+        await expect(diana.outbound).toContainText('09:10');
+        await expect(page.locator('#topSlider .active-time')).toContainText('09:10');
+        expect(await saved()).not.toContain('Hallstatt');
+
+        diana.mock('connections', connections);
+        await page.getByRole('button', { name: 'Change' }).click();
+        await dialog.locator('#shareOriginInput').fill('Hallein Bahn');
+        await dialog.getByRole('option').first().click();
+        await expect(diana.outbound).toContainText('Hallein Bahnhof');
+        await expect.poll(saved).toContain('Hallein Bahnhof');
+    });
+
+    test('a departure point without connections after a failed first search does not promise a previous journey', async ({ diana, page }) => {
+        diana.expectConsoleErrors(/Search error/, /Widget Error/, /Failed to load resource/);
+        diana.mock('connections', () => ({ status: 500, body: { code: '3001' } }));
+        await diana.mount(activityConfig, SHARED);
+        await expect(diana.resultsError).toHaveText(/^Oops! Something went wrong on our end/);
+        diana.mock('connections', () => ({ body: noConnectionsResponse(TODAY) }));
+        await page.getByRole('button', { name: 'Change' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Change departure point' });
+        await dialog.locator('#shareOriginInput').fill('Hallstatt');
+        await dialog.getByRole('option').first().click();
+        await expect(diana.resultsError).toHaveText(/^Unfortunately, no connections could be found/);
     });
 
     test('the departure point can be changed and falls back when nothing is found', async ({ diana, page }) => {

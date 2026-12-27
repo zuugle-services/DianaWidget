@@ -51,22 +51,20 @@ export interface ApiErrorTranslations {
     noFromConnectionsFoundFallback: string;
     noFromConnectionsFoundFallbackNotToday: string;
     toConnectionsNoScore: string;
-    fromConnectionsNoScore: string;
-    noToConnectionsMergingMightFail: string;
-    noFromConnectionsMergingMightFail: string;
     noToConnectionsMergingFailed: string;
-    noFromConnectionsMergingFailed: string;
     noToConnectionsTimeWindow: string;
-    noFromConnectionsTimeWindow: string;
     noToConnectionsAfterCurrentTime: string;
     noToConnectionsFilteredByDuration: string;
-    noFromConnectionsFilteredByDuration: string;
     noReturnConnectionMatchingIncoming: string;
     reverseGeocodeParameterMissing: string;
     sharedLinkInvalid: string;
     monthlyQuotaExceeded: string;
     yearlyQuotaExceeded: string;
     noConnectionsFound: string;
+    noStationNearby: string;
+    addressLookupUnavailable: string;
+    noTicketLink: string;
+    ticketShopUnavailable: string;
     invalidDataReceived: string;
     unknown: string;
 }
@@ -170,6 +168,8 @@ export interface ShareInfoTranslations {
     meetingPoint: string;
     meetingPointChangedOrigin: string;
     tourEnd: string;
+    toConnectionGone: string;
+    fromConnectionGone: string;
 }
 
 /**

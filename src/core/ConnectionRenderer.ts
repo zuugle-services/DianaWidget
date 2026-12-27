@@ -21,8 +21,8 @@ import type {
     ConnectionElement,
     TicketshopSegment
 } from '../types';
+import { escapeHtml } from '../utils';
 import {
-    escapeHtml,
     hasBooking,
     isUrgentAlert,
     renderLegAlerts,

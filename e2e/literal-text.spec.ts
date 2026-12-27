@@ -44,6 +44,41 @@ test.describe('messages for developers (dev: true)', () => {
     });
 });
 
+for (const { kind, text } of TEXTS) {
+    test(`a default start location with ${kind}`, async ({ diana, page }) => {
+        await diana.mount({ ...activityConfig, userStartLocationDefault: text });
+        await expect(diana.origin).toHaveValue(text);
+        await expectOnlyText(page);
+    });
+}
+
+test('the reason on the screen that replaces the widget', async ({ diana, page }) => {
+    await diana.mount(activityConfig);
+    await page.evaluate((message) => {
+        const { widget } = window as unknown as { widget: { _showFatalError(title: string, message: string): void } };
+        widget._showFatalError(message, message);
+    }, TEXTS[0].text);
+    await expect(diana.host.locator('h3')).toHaveText(TEXTS[0].text);
+    await expect(diana.host.locator('p')).toHaveText(TEXTS[0].text);
+    await expectOnlyText(page);
+});
+
+test('a container id with characters that are special in CSS keeps the default height', async ({ diana, page }) => {
+    await diana.openPage({ css: '.host { height: 2000px; } h1 { color: rgb(1, 2, 3); }' });
+    const id = 'trip{}h1{color:red}:1';
+    await page.evaluate(({ id, config }) => {
+        const container = document.createElement('div');
+        container.id = id;
+        container.className = 'host';
+        document.body.appendChild(container);
+        const host = window as unknown as { DianaWidget: new (config: unknown, id: string) => unknown };
+        new host.DianaWidget(config, id);
+    }, { id, config: { ...activityConfig, apiToken: 'test-token', apiBaseUrl: `${new URL(page.url()).origin}/api` } });
+    await expect(diana.origin).toBeVisible();
+    await expect(page.locator('.host')).toHaveCSS('height', '790px');
+    await expect(page.locator('h1')).toHaveCSS('color', 'rgb(1, 2, 3)');
+});
+
 test('coordinates of a suggestion that are no numbers', async ({ diana, page }) => {
     const text = `"><img src=x onerror='window.__injected=1'>`;
     diana.mock('address-autocomplete', () => {

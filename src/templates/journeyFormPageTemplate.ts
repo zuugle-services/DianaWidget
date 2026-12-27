@@ -1,6 +1,6 @@
 import { getWidgetHeaderHTML } from './partials/_widgetHeader';
 import { getMenuDropdownHTML } from './partials/_menuDropdown';
-import { escapeHtml } from '../core/legInfo';
+import { escapeHtml } from '../utils';
 import { resolveEndpointPrefill, resolveJourneyTitle, type JourneyEndpointRole } from '../core/journeyMode';
 
 const ORIGIN_ICON = '<svg class="input-icon origin-dot" id="originDot" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle class="origin-dot-fill" cx="12" cy="12" r="5" stroke="none"></circle></svg>';
