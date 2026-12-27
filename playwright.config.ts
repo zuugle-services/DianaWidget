@@ -17,14 +17,17 @@ export default defineConfig({
     expect: { timeout: 5_000 },
     use: {
         baseURL: BASE_URL,
-        browserName: 'chromium',
-        channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
         viewport: { width: 768, height: 1024 },
         locale: 'en-GB',
         timezoneId: 'Europe/Vienna',
         contextOptions: { reducedMotion: 'reduce' },
         trace: 'retain-on-failure',
     },
+    projects: [
+        { name: 'chromium', use: { browserName: 'chromium', channel: process.env.PLAYWRIGHT_CHANNEL || undefined } },
+        { name: 'firefox', use: { browserName: 'firefox' } },
+        { name: 'webkit', use: { browserName: 'webkit' } },
+    ],
     webServer: {
         command: `node e2e/server.mjs ${PORT}`,
         url: BASE_URL,
