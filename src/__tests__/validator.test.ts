@@ -2,7 +2,8 @@
  * Config validation: values that a host page may reasonably write in another notation, or get
  * wrong, without losing the whole widget.
  */
-import { validateConfig } from '../core/Validator';
+import { readFileSync } from 'node:fs';
+import { validateConfig, warnAboutUnknownOptions } from '../core/Validator';
 import { resolveEndpointPrefill, endpointRequestParams } from '../core/journeyMode';
 import { DEFAULT_CONFIG } from '../constants';
 import type { WidgetConfig } from '../types';
@@ -80,6 +81,28 @@ describe('timezone', () => {
         const { errors, config } = validateConfig(hostConfig({timezone: 'America/New_York'}));
         expect(errors).toEqual([]);
         expect(config.timezone).toBe('America/New_York');
+        expect(warn).not.toHaveBeenCalled();
+    });
+});
+
+describe('options the widget does not know', () => {
+    it('are named in one warning', () => {
+        warnAboutUnknownOptions({langauge: 'DE', activityName: 'Hike', onAPITokenExpired: () => undefined});
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith("DianaWidget: Unknown option(s) ignored: langauge, onAPITokenExpired. Option names are case-sensitive.");
+    });
+
+    it('do not include any documented option', () => {
+        const docs = readFileSync('docs/DOCUMENTATION.md', 'utf8');
+        const tables = docs.slice(docs.indexOf('**Required Fields**'), docs.indexOf('### Dynamic Cache Control'));
+        const options = [...tables.matchAll(/^\| `(\w+)`/gm)].map(match => match[1]);
+        expect(options.length).toBeGreaterThan(50);
+        warnAboutUnknownOptions({...DEFAULT_CONFIG, ...Object.fromEntries(options.map(name => [name, null]))});
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('do not include options without documentation that are in use', () => {
+        warnAboutUnknownOptions({shareMode: null, userStartLocationDefault: 'Linz', shareId: undefined, readOnly: false, requiredFields: []});
         expect(warn).not.toHaveBeenCalled();
     });
 });

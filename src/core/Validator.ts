@@ -25,6 +25,82 @@ export interface ValidationResult {
     config: WidgetConfig;
 }
 
+/** Every option, so that a new one in WidgetConfig cannot be forgotten here. */
+const KNOWN_OPTIONS: Record<keyof WidgetConfig | 'userStartLocationDefault', true> = {
+    mode: true,
+    activityName: true,
+    requiredFields: true,
+    activityStartLocation: true,
+    activityStartLocationType: true,
+    activityStartLocationDisplayName: true,
+    activityEndLocation: true,
+    activityEndLocationType: true,
+    activityEndLocationDisplayName: true,
+    timezone: true,
+    activityEarliestStartTime: true,
+    activityLatestStartTime: true,
+    activityEarliestEndTime: true,
+    activityLatestEndTime: true,
+    activityDurationMinutes: true,
+    activityStartTimeLabel: true,
+    activityEndTimeLabel: true,
+    apiToken: true,
+    apiBaseUrl: true,
+    language: true,
+    dev: true,
+    cacheUserStartLocation: true,
+    userStartLocationCacheTTLMinutes: true,
+    overrideUserStartLocation: true,
+    overrideUserStartLocationType: true,
+    overrideUserStartLocationDisplayName: true,
+    disableUserStartLocationField: true,
+    overrideUserDestinationLocation: true,
+    overrideUserDestinationLocationType: true,
+    overrideUserDestinationLocationDisplayName: true,
+    disableUserDestinationLocationField: true,
+    cacheUserDestinationLocation: true,
+    userDestinationLocationCacheTTLMinutes: true,
+    journeyTitle: true,
+    journeyDate: true,
+    journeyTime: true,
+    journeyArriveBy: true,
+    displayStartDate: true,
+    displayEndDate: true,
+    destinationInputName: true,
+    fontFamily: true,
+    maxWidth: true,
+    maxHeight: true,
+    multiday: true,
+    overrideActivityStartDate: true,
+    overrideActivityEndDate: true,
+    activityDurationDaysFixed: true,
+    share: true,
+    allowShareView: true,
+    shareURLPrefix: true,
+    hideOverriddenActivityStartDate: true,
+    showPastConnections: true,
+    showTicketShopButtons: true,
+    dateList: true,
+    openingHours: true,
+    openingHoursHorizonDays: true,
+    hideWhenNoFutureDates: true,
+    onUnavailable: true,
+    onDateChange: true,
+    onApiTokenExpired: true,
+    shareId: true,
+    readOnly: true,
+    shareMode: true,
+    userStartLocationDefault: true,
+};
+
+/** Points out misspelled options, which would otherwise have no effect without a trace. */
+export function warnAboutUnknownOptions(config: object): void {
+    const unknown = Object.keys(config).filter(key => !Object.prototype.hasOwnProperty.call(KNOWN_OPTIONS, key));
+    if (unknown.length > 0) {
+        console.warn(`DianaWidget: Unknown option(s) ignored: ${unknown.join(', ')}. Option names are case-sensitive.`);
+    }
+}
+
 /**
  * Validates and normalizes the widget configuration.
  * 

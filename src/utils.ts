@@ -105,11 +105,11 @@ export function throttle<T extends (...args: unknown[]) => void>(func: T, _delay
  * has elapsed since the last time it was invoked.
  * @param func - The function to debounce.
  * @param wait - The wait time in milliseconds.
- * @returns The debounced function.
+ * @returns The debounced function; `cancel()` drops a call that is still waiting.
  */
-export function debounce<T extends (...args: unknown[]) => void>(func: T, wait: number): (...args: Parameters<T>) => void {
+export function debounce<T extends (...args: unknown[]) => void>(func: T, wait: number): ((...args: Parameters<T>) => void) & {cancel(): void} {
     let timeout: ReturnType<typeof setTimeout> | null = null;
-    return function executedFunction(this: unknown, ...args: Parameters<T>): void {
+    function executedFunction(this: unknown, ...args: Parameters<T>): void {
         // eslint-disable-next-line @typescript-eslint/no-this-alias
         const context = this;
         const later = function (): void {
@@ -120,7 +120,12 @@ export function debounce<T extends (...args: unknown[]) => void>(func: T, wait: 
             clearTimeout(timeout);
         }
         timeout = setTimeout(later, wait);
+    }
+    executedFunction.cancel = (): void => {
+        if (timeout !== null) clearTimeout(timeout);
+        timeout = null;
     };
+    return executedFunction;
 }
 
 
