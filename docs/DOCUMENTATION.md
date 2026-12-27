@@ -267,6 +267,25 @@ myDateButton.addEventListener('click', () => {
 
 ```
 
+### `destroy()`
+
+Removes the widget from the page: its content, its listeners, its styles and its timers. Requests that are still under
+way no longer have any effect. The container element stays and can hold a new widget.
+
+Call it before you create another widget in the same container, and when your page removes the container, for example
+when a component is unmounted in a single-page application.
+
+```javascript
+let dianaWidgetInstance = new window.DianaWidget(firstConfig, "dianaWidgetContainer");
+
+function showOtherActivity(config) {
+  dianaWidgetInstance.destroy();
+  dianaWidgetInstance = new window.DianaWidget(config, "dianaWidgetContainer");
+}
+```
+
+The instance cannot be used after that; calling `destroy()` again does nothing.
+
 ### `onDateChange` Hook
 
 The `onDateChange` configuration option allows you to register a callback function that will be executed whenever the user changes the date *inside* the widget. This is useful for keeping your page's UI in sync with the widget.
@@ -365,6 +384,8 @@ In journey mode (`mode: 'journey'`) none of these fields are required, only `api
 
 **Optional Parameters**
 
+Option names are case-sensitive. An option the widget does not know has no effect; the browser console names it in a warning.
+
 | Option                             | Type             | Default                             | Description                                                                                                                                                                                                                                              | Example                                           |
 |:-----------------------------------|:-----------------|:------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:--------------------------------------------------|
 | `mode` | String | `'activity'` | What the widget plans. `'activity'`: the trip to and back from an activity (default, all activity fields required). `'journey'`: a plain A-to-B connection search, see [A-to-B journey mode](#a-to-b-journey-mode). | `'journey'` |
@@ -399,12 +420,12 @@ In journey mode (`mode: 'journey'`) none of these fields are required, only `api
 | `maxWidth`                         | String \| Number | `null`                              | Maximum width of the widget (default `470px`). CSS length such as `"100%"`, `"640px"` or `"none"`; a number means pixels. Use `"100%"` to fill the container. Same as the `--diana-max-width` CSS variable. See [Styling & Theming](#styling--theming).   | `"100%"`                                          |
 | `maxHeight`                        | String \| Number | `null`                              | Maximum height of the container (default `790px`). CSS length such as `"620px"` or `"none"`; a number means pixels. Same as the `--diana-max-height` CSS variable.                                                                                       | `620`                                             |
 | `multiday`                         | Boolean          | `false`                             | If set to `true`, enables multi-day activity mode. When enabled, the widget allows selection of different dates for start and end locations, supporting activities that span multiple days. This affects the calendar UI and connection search behavior. | `true`                                            |
-| `overrideActivityStartDate`        | String           | `null`                              | Optional date (YYYY-MM-DD) to pre-select as the activity start date in the calendar. If provided, this date will be automatically selected when the widget loads.                                                                                        | `"2024-06-15"`                                    |
+| `overrideActivityStartDate`        | String           | `null`                              | Optional date (YYYY-MM-DD) to pre-select as the activity start date in the calendar. If provided, this date will be automatically selected when the widget loads. A date in the past is ignored with a console warning, and the visitor picks the date; a tour of several days that has started but not ended keeps its dates. | `"2024-06-15"`                                    |
 | `overrideActivityEndDate`          | String           | `null`                              | Optional date (YYYY-MM-DD) to pre-select as the activity end date in the calendar. Only used when `multiday` is `true`. If provided, this date will be automatically selected when the widget loads.                                                     | `"2024-06-16"`                                    |
 | `activityDurationDaysFixed`        | Number           | `null`                              | When set in multiday mode, fixes the duration of the activity to the specified number of days. This overrides the end date selection, automatically calculating it based on the start date and fixed duration.                                           | `3`                                               |
 | `share`                            | Boolean          | `true`                              | If `true`, displays a share button in the widget menu, allowing users to generate a shareable link for their selected journey.                                                                                                                           | `false`                                           |
-| `allowShareView`                   | Boolean          | `true`                              | If `true`, the widget can be loaded in a read-only "share view" when a `diana-share` URL parameter is present. Set to `false` to disable this behavior.                                                                                                  | `false`                                           |
-| `shareURLPrefix`                   | String           | `null`                              | The base URL to use when generating share links. If `null`, it defaults to the current page's URL (`window.location.href`).                                                                                                                              | `"https://my-domain.com/planner/"`                |
+| `allowShareView`                   | Boolean          | `true`                              | If `true`, the widget can be loaded in a read-only "share view" when a `diana-share` URL parameter is present. Set to `false` to disable this behavior. With several widgets on a page, the first one that may open the link shows it; the others show their form. | `false`                                           |
+| `shareURLPrefix`                   | String           | `null`                              | The base URL to use when generating share links. If `null`, it defaults to the address of the current page without its query and hash. Set it if your page needs a query parameter to show the right activity.                                                                                                                              | `"https://my-domain.com/planner/"`                |
 | `hideOverriddenActivityStartDate`  | Boolean          | `true`                              | If `true`, the start date input for single day activities is hidden if fully defined by config (`overrideActivityStartDate`).                                                                                                                            | `false`                                           |
 | `showPastConnections`              | Boolean          | `true`                              | When searching for today, also list connections that have already departed, so the whole day can be browsed with "load earlier". Departed connections are marked with a dashed border and stay selectable; the pre-selected connection is the best one that has not left yet. Set to `false` to only show upcoming connections. | `false`                                           |
 | `showTicketShopButtons`            | Boolean          | `true`                              | If `false`, no ticket shop ("Buy Ticket") buttons are rendered anywhere in the widget.                                                                                                                                                                  | `false`                                           |
@@ -416,6 +437,7 @@ In journey mode (`mode: 'journey'`) none of these fields are required, only `api
 | `onDateChange`                     | Function         | `null`                              | A callback function that is triggered when the date is changed from within the widget. It receives the new date as a string in 'YYYY-MM-DD' format.                                                                                                      | `function(newDate) { console.log(newDate); }`     |
 | `onApiTokenExpired`                | Function         | `null`                              | A callback function that is triggered when the API returns a 401 Unauthorized error. It should return a `Promise` that resolves with a new, valid API token. See [Token Expiration and Refresh](#token-expiration-and-refresh) for details.              | `async () => { return await fetchNewToken(); }`   |
 | `dev`                              | Boolean          | `false`                             | If `true`, enables development mode with verbose logging to the console and detailled Configuration Error Descriptions. This is useful for debugging during development but should be set to `false` in production environments.                         | `true`                                            |
+| `requiredFields`                   | Array            | all required fields                 | The names of the options that must be set before the widget starts. Replaces the built-in list, so options left out of it are no longer checked. The API still needs them, so you rarely want to change this. | `['apiToken', 'activityName']`                    |
 
 ### Dynamic Cache Control with `cacheUserStartLocation`
 

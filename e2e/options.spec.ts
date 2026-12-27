@@ -340,3 +340,53 @@ test('journey mode ignores activity options and share links', async ({ diana, pa
     await expect(page.locator('.day-strip')).toBeVisible();
     expect(diana.requests).toEqual([]);
 });
+
+test.describe('an overrideActivityStartDate in the past', () => {
+    const warnings = (page: Page) => {
+        const texts: string[] = [];
+        page.on('console', (message) => { if (message.type() === 'warning') texts.push(message.text()); });
+        return texts;
+    };
+
+    test('is ignored with a warning, and the visitor picks the day', async ({ diana, page }) => {
+        const logged = warnings(page);
+        await diana.mount({ ...activityConfig, overrideActivityStartDate: '2027-03-01' });
+        await expect(page.locator('.day-btn-calendar')).toBeVisible();
+        await expect(page.locator('.locked-date')).toHaveCount(0);
+        expect(logged.filter((text) => text.includes("overrideActivityStartDate '2027-03-01' is in the past"))).toHaveLength(1);
+        await diana.search();
+        expect(diana.lastRequest('connections').searchParams.get('date')).toBe(TODAY);
+    });
+
+    test('leaves today and later alone', async ({ diana, page }) => {
+        const logged = warnings(page);
+        await diana.mount({ ...activityConfig, overrideActivityStartDate: TODAY, hideOverriddenActivityStartDate: false });
+        await expect(page.locator('.locked-date')).toContainText('10 March 2027');
+        expect(logged).toEqual([]);
+    });
+
+    for (const { name, range } of [
+        { name: 'its end date', range: { overrideActivityEndDate: '2027-03-12' } },
+        { name: 'its fixed number of days', range: { activityDurationDaysFixed: 5 } },
+    ]) {
+        test(`is kept while the tour, by ${name}, is still under way`, async ({ diana, page }) => {
+            const logged = warnings(page);
+            await diana.mount({ ...multidayConfig, overrideActivityStartDate: '2027-03-08', hideOverriddenActivityStartDate: false, ...range });
+            await expect(page.locator('.locked-date')).toBeVisible();
+            expect(logged).toEqual([]);
+        });
+    }
+
+    for (const { name, range } of [
+        { name: 'an end date in the past', range: { overrideActivityEndDate: '2027-03-09' } },
+        { name: 'a fixed number of days that is over', range: { activityDurationDaysFixed: 2 } },
+    ]) {
+        test(`with ${name} leaves the whole range to the visitor`, async ({ diana, page }) => {
+            await diana.mount({ ...multidayConfig, overrideActivityStartDate: '2027-03-08', ...range });
+            await expect(page.locator('.day-btn-calendar')).toBeVisible();
+            await expect(page.locator('.locked-date')).toHaveCount(0);
+            await diana.search();
+            expect(diana.lastRequest('connections').searchParams.get('date')).toBe(TODAY);
+        });
+    }
+});

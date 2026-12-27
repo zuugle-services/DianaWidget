@@ -222,7 +222,7 @@ export class JourneyController {
                 const owner = this.field(role).input?.closest('.journey-endpoint');
                 if (owner && !path.includes(owner)) this.closeList(role);
             });
-        });
+        }, {signal: this.widget.teardown.signal});
     }
 
     private setArriveBy(arriveBy: boolean): void {

@@ -21,7 +21,7 @@ import {
 import {PageManager} from '../components/PageManager';
 import {UIManager} from '../components/UIManager';
 import {DateField} from '../components/DateField';
-import {dateToIso, getDateFieldMode, isoToDate, type RangeValue} from './dateSelection';
+import {addDaysIso, dateToIso, getDateFieldMode, isoToDate, type RangeValue} from './dateSelection';
 
 import {helpContent} from '../templates/helpContent';
 import {getShareOriginDialogHTML} from '../templates/partials/_shareOriginDialog';
@@ -35,7 +35,7 @@ import {
     isCoordinateLocationType
 } from '../constants';
 
-import { validateConfig } from './Validator';
+import { validateConfig, warnAboutUnknownOptions } from './Validator';
 import { ConnectionRenderer } from './ConnectionRenderer';
 import { getTransportIcon } from './transportIcons';
 import { safeHttpUrl } from './legInfo';
@@ -43,6 +43,7 @@ import {
     applySharedActivityToConfig,
     absoluteShareUrlPrefix,
     buildShareUrl,
+    defaultShareUrlPrefix,
     findSharedConnectionIndex,
     isValidShareId,
     readShareIdFromUrl,
@@ -167,6 +168,9 @@ interface WidgetElements {
 /** How many recently used starting points the origin field offers. */
 const MAX_RECENT_START_LOCATIONS = 3;
 
+/** Container of the widget that shows the page's share link; the others on the page ignore the link. */
+let shareLinkContainer: HTMLElement | null = null;
+
 export default class DianaWidget {
     /** Version of this bundle (package.json, set at build time; release-please bumps it). */
     static readonly version: string =
@@ -184,6 +188,8 @@ export default class DianaWidget {
     /** The API token is no longer accepted; only reloading the page helps. */
     sessionExpired = false;
     loadingTextTimeout2: ReturnType<typeof setTimeout> | null;
+    /** Aborted by destroy(): whatever must not outlive the widget is tied to this signal. */
+    readonly teardown = new AbortController();
     dateField: DateField | null;
     pageManager: PageManager | null;
     uiManager: UIManager | null;
@@ -224,6 +230,8 @@ export default class DianaWidget {
     searchGeneration: number;
 
     constructor(config: PartialWidgetConfig = {}, containerId: string = "dianaWidgetContainer") {
+        warnAboutUnknownOptions(config ?? {});
+
         // Initialize default config using imported constant
         this.defaultConfig = { ...DEFAULT_CONFIG };
         
@@ -250,6 +258,7 @@ export default class DianaWidget {
         this._activeLocationField = 'origin';
         const lookUp = debounce((query: string, isCurrent: () => boolean) => this.handleAddressInput(query, isCurrent), ADDRESS_INPUT_DEBOUNCE_MS);
         this.debouncedHandleAddressInput = (query) => lookUp(query, this._typingCheck(query));
+        this.teardown.signal.addEventListener('abort', () => lookUp.cancel());
         
         const validationResult = validateConfig(this.config);
         this.config = validationResult.config;
@@ -287,12 +296,14 @@ export default class DianaWidget {
         }
 
         try {
+            this._ignorePastActivityDates();
+
             // Share links replay an activity search, so journey mode does not open them.
             const shareId = this.journey ? null : readShareIdFromUrl();
-            const isShareView = this.config.allowShareView !== false && !!shareId;
+            const isShareView = this.config.allowShareView !== false && !!shareId && this._claimShareLink();
             if (isShareView) this.config.shareId = shareId as string;
             this.config.readOnly = isShareView;
-            if (this.config.shareURLPrefix === null) this.config.shareURLPrefix = window.location.href;
+            if (this.config.shareURLPrefix === null) this.config.shareURLPrefix = defaultShareUrlPrefix(window.location.href);
 
             if (!this.container) {
                 console.error(`Container with ID "${containerId}" not found.`);
@@ -307,6 +318,7 @@ export default class DianaWidget {
                 if (startDate && now < startDate) shouldDisplay = false;
                 if (endDate && now > endDate) shouldDisplay = false;
                 if (!shouldDisplay) {
+                    this._releaseShareLink();
                     if (this.container) this.container.innerHTML = '';
                     console.info(`DianaWidget: Current date is outside the display range. Widget will not be displayed.`);
                     this._notifyUnavailable('outsideDisplayRange');
@@ -333,6 +345,7 @@ export default class DianaWidget {
               }
             `;
             document.body.appendChild(style);
+            this.teardown.signal.addEventListener('abort', () => style.remove());
             this._applySizeOptions();
 
             let initialSelectedStartDate: Date | null = null;
@@ -386,12 +399,12 @@ export default class DianaWidget {
             this.state.selectedEndDate = initialSelectedEndDate;
 
             // The main initialization logic is now split.
-            if (shareId && this.config.allowShareView) {
+            if (isShareView) {
                 // A share ID is present: fetch the share and overwrite the local config with
                 // its activity data *before* the DOM is built, because the templates bake the
                 // config into HTML strings exactly once.
                 this._showBootSkeleton();
-                this._loadFromShareID(shareId).catch(error => {
+                this._loadFromShareID(shareId as string).catch(error => {
                     console.error("Error during shared journey initialization:", error);
                     this._showFatalError(this.t('errors.shareLinkErrorTitle'), error.message, "info", true);
                 });
@@ -409,6 +422,63 @@ export default class DianaWidget {
                 this._showFallbackUI();
             }
         }
+    }
+
+    /**
+     * Removes the widget: everything it put on the page, its listeners and timers. Answers of
+     * requests that are still under way are dropped. The container stays and can hold a new widget.
+     */
+    destroy(): void {
+        if (this.destroyed) return;
+        this.teardown.abort();
+        this.searchGeneration++;
+        this.state.loading = false;
+        [this.loadingTextTimeout1, this.loadingTextTimeout2].forEach(timeout => { if (timeout) clearTimeout(timeout); });
+        this._releaseShareLink();
+        this.elements = {} as WidgetElements;
+        this.dateField = null;
+        this.pageManager = null;
+        if (this.config.maxWidth) this.container?.style.removeProperty('--diana-max-width');
+        if (this.config.maxHeight) this.container?.style.removeProperty('--diana-max-height');
+        this.container?.replaceChildren();
+        this.shadowRoot?.replaceChildren();
+        this.dianaWidgetRootContainer = null;
+    }
+
+    get destroyed(): boolean {
+        return this.teardown.signal.aborted;
+    }
+
+    /**
+     * Whether this widget opens the page's share link. With several widgets on a page that is the
+     * first one: the link does not tell which activity it belongs to before it is loaded.
+     */
+    _claimShareLink(): boolean {
+        const taken = shareLinkContainer?.isConnected && shareLinkContainer !== this.container;
+        if (taken || !this.container) return false;
+        shareLinkContainer = this.container;
+        return true;
+    }
+
+    _releaseShareLink(): void {
+        if (shareLinkContainer === this.container) shareLinkContainer = null;
+    }
+
+    /**
+     * A start date in the past has no connections any more, so the visitor picks the date instead.
+     * A tour of several days that has started but not ended keeps its dates.
+     */
+    _ignorePastActivityDates(): void {
+        const {overrideActivityStartDate: start, overrideActivityEndDate, activityDurationDaysFixed: days} = this.config;
+        const today = this._todayIso();
+        if (!start || start >= today) return;
+        if (this.config.multiday) {
+            const end = overrideActivityEndDate ?? (days ? addDaysIso(start, Number(days) - 1) : start);
+            if (end >= today) return;
+        }
+        console.warn(`DianaWidget: overrideActivityStartDate '${start}' is in the past and is ignored. The visitor can pick the date.`);
+        this.config.overrideActivityStartDate = null;
+        this.config.overrideActivityEndDate = null;
     }
 
     /** maxWidth / maxHeight options -> --diana-max-width / --diana-max-height on the container
@@ -536,6 +606,8 @@ export default class DianaWidget {
         const resultsPageHTML = await this.uiManager.loadTemplate('resultsPageTemplate', templateArgs);
         const contentPageHTML = await this.uiManager.loadTemplate('contentPageTemplate', templateArgs);
 
+        if (this.destroyed) return;
+
         // Sibling of the modal rather than a child: `.diana-container` is the positioned,
         // non-scrolling box, so the overlay covers the widget instead of scrolling away
         // with `.modal-content`.
@@ -655,6 +727,7 @@ export default class DianaWidget {
      * @param {string} dateString - The date to set, in 'YYYY-MM-DD' format.
      */
     setSelectedDate(dateString) {
+        if (this.destroyed) return;
         try {
             const newDateDt = DateTime.fromISO(dateString, {zone: 'utc'}).startOf('day');
             if (!newDateDt.isValid) {
@@ -1118,7 +1191,7 @@ export default class DianaWidget {
             // Close menu dropdowns if click is outside
             const clickedInsideMenu = menuButtons.some(b => b && b.contains(target)) || menuDropdowns.some(d => d && d.style.display === 'block' && d.contains(target));
             if (!clickedInsideMenu) this._closeMenus();
-        });
+        }, {signal: this.teardown.signal});
     }
 
     _closeMenus(): void {
@@ -1155,7 +1228,9 @@ export default class DianaWidget {
             header.setAttribute('aria-expanded', String(enabled && container.classList.contains('expanded')));
         };
         sync();
-        new MutationObserver(sync).observe(container, {attributes: true, attributeFilter: ['class']});
+        const observer = new MutationObserver(sync);
+        observer.observe(container, {attributes: true, attributeFilter: ['class']});
+        this.teardown.signal.addEventListener('abort', () => observer.disconnect());
 
         header.addEventListener('keydown', (event: KeyboardEvent) => {
             if (event.key === 'Enter' || event.key === ' ') {
@@ -1176,6 +1251,7 @@ export default class DianaWidget {
     }
 
     _handleSessionExpired(): void {
+        if (this.destroyed) return;
         this.sessionExpired = true;
         // Disable UI elements to prevent further interaction
         const elementsToDisable = [
@@ -1270,9 +1346,11 @@ export default class DianaWidget {
                     enableHighAccuracy: true, timeout: 10000, maximumAge: 0
                 });
             });
+            if (this.destroyed) return;
             const {latitude, longitude} = position.coords;
             await this.fetchReverseGeocode(latitude, longitude);
         } catch (error) {
+            if (this.destroyed) return;
             let errorMsg = this.t('errors.geolocationError');
             const geoError = error as GeolocationPositionError;
             if (geoError.code) {
@@ -1345,6 +1423,7 @@ export default class DianaWidget {
                 });
 
             const data = await response.json();
+            if (this.destroyed) return;
             if (data.features && data.features.length > 0 && data.features[0].diana_properties && data.features[0].diana_properties.display_name) {
                 const displayName = data.features[0].diana_properties.display_name;
                 const fromDialog = this._isShareOriginDialogOpen();
@@ -1371,7 +1450,7 @@ export default class DianaWidget {
                 throw Object.assign(new Error(userMessage), {userMessage});
             }
         } catch (error) {
-            if (error.isSessionExpired) return;
+            if (error.isSessionExpired || this.destroyed) return;
 
             console.error("Reverse geocode error:", error);
             let errorMessage;
@@ -2701,6 +2780,7 @@ export default class DianaWidget {
             });
 
             const result = await response.json();
+            if (this.destroyed) return;
             const ticketshopUrl = safeHttpUrl(result.ticketshop_url);
             if (ticketshopUrl) {
                 window.open(ticketshopUrl, '_blank', 'noopener,noreferrer');
@@ -2710,7 +2790,7 @@ export default class DianaWidget {
 
         } catch (error) {
             const apiError = error as ApiError;
-            if (apiError.isSessionExpired) return;
+            if (apiError.isSessionExpired || this.destroyed) return;
             console.error('Error fetching ticketshop link:', error);
             const code = (apiError.body as {code?: string | number} | null | undefined)?.code;
             this.showError(this.t(code ? getApiErrorTranslationKey(code) : 'errors.api.internalError'), 'results', true);
@@ -2952,6 +3032,7 @@ export default class DianaWidget {
                 shareId = this._shareUrlCache.shareId;
             } else {
                 const result = await this.apiService!.createShare(this._buildSharePayload());
+                if (this.destroyed) return;
                 shareId = result?.shareId;
                 if (!shareId) throw new Error(this.t('errors.shareLinkCreateFailed'));
                 this._shareUrlCache = { key: selectionKey, shareId };
@@ -2993,7 +3074,7 @@ export default class DianaWidget {
                 }
             }
         } catch (error) {
-            if (error.isSessionExpired) return;
+            if (error.isSessionExpired || this.destroyed) return;
             console.error("Share failed:", error);
             if (error.name !== 'AbortError') {
                 this.showError(this.t('shareUrlCopyFailed'), 'results', true);
@@ -3140,13 +3221,15 @@ export default class DianaWidget {
         try {
             data = await this.apiService!.fetchShare(shareId);
         } catch (error) {
-            if (error.isSessionExpired) return;
+            if (error.isSessionExpired || this.destroyed) return;
             // 5001 (unknown/expired) and any other retrieval failure: fall back to a
             // normally-configured widget rather than leaving a dead one behind.
             console.warn("Could not load shared journey, falling back to normal mode:", error);
             await this._abandonShareAndInitNormally('errors.shareLinkInvalidExpired');
             return;
         }
+
+        if (this.destroyed) return;
 
         const ctx = this._buildShareContext(shareId, data);
 
@@ -3207,6 +3290,7 @@ export default class DianaWidget {
         this.state.useFlex = ctx.useFlex;
 
         await this.initDOM();
+        if (this.destroyed) return;
 
         // A share recipient opened a link to one specific journey - the search form is
         // never theirs to see. Go to the results page immediately and let the skeleton
@@ -3597,7 +3681,7 @@ export default class DianaWidget {
             this.hideMenuModal();
             // Use a timeout to allow the hide transition to start before navigating
             setTimeout(() => {
-                this.navigateToContentPage(menuItem.dataset.contentKey);
+                if (!this.destroyed) this.navigateToContentPage(menuItem.dataset.contentKey);
             }, 50);
         }
     }
@@ -3764,6 +3848,8 @@ export default class DianaWidget {
             }
             return;
         }
+
+        if (this.destroyed) return;
 
         // Always clear shadow root and set up container + styles for a fatal error
         this.shadowRoot.innerHTML = '';
@@ -3946,6 +4032,7 @@ export default class DianaWidget {
             t: (key) => this.t(this.journey && key === 'datePickerTitle' ? 'journeyMode.datePickerTitle' : key),
             overlayContainer: this.dianaWidgetRootContainer,
             onChange: (value) => this._onDateFieldChange(value),
+            signal: this.teardown.signal,
         });
         this._syncDateFieldFromState();
     }
