@@ -10,6 +10,7 @@ const TODAY = '2026-11-27'; // a Friday
 function config(overrides: Partial<WidgetConfig> = {}): WidgetConfig {
     return {
         ...DEFAULT_CONFIG,
+        activityName: 'Hike',
         activityStartLocation: '47.8,13.0',
         activityStartLocationType: 'coordinates',
         activityEndLocation: '47.8,13.0',

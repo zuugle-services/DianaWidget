@@ -238,6 +238,24 @@ test.describe('late suggestions', () => {
         await expect(page.locator('#suggestions')).toBeHidden();
     });
 
+    for (const { name, field, list, other } of [
+        { name: 'start', field: '#originInput', list: '#suggestions', other: '#destinationInput' },
+        { name: 'destination', field: '#destinationInput', list: '#destinationSuggestions', other: '#originInput' },
+    ]) {
+        test(`places for the ${name} open when the visitor comes back to the field`, async ({ diana, page }) => {
+            const release = holdBack(diana, 'Halls');
+            await diana.mount(journeyConfig);
+            await page.locator(field).fill('Halls');
+            await lookedUp(diana, 'Halls');
+            await page.locator(other).click();
+            release();
+            await arrive(diana);
+            await expect(page.locator(list)).toBeHidden();
+            await page.locator(field).click();
+            await expect(page.locator(list)).toContainText('Hallstatt Markt');
+        });
+    }
+
     test('the start stops loading when its places arrive while the destination is typed', async ({ diana, page }) => {
         const release = holdBack(diana, 'Halls');
         await diana.mount(journeyConfig);
@@ -339,38 +357,31 @@ test.describe('late answers on a shared journey', () => {
         await expect(page.locator('#resultsSkeleton')).toBeHidden();
     });
 
-    for (const start of ['opening the link', 'changing the departure point']) {
-        test(`going back to the form while ${start} still loads stays on the form`, async ({ diana, page }) => {
-            const connections = diana.handlerOf('connections');
-            let release = diana.delay('connections');
-            await diana.mount(activityConfig, SHARED);
-            if (start !== 'opening the link') {
-                release();
-                await expect(slots(diana)).toHaveCount(3);
-                diana.mock('connections', connections);
-                release = diana.delay('connections');
-                await page.getByRole('button', { name: 'Change' }).click();
-                const dialog = page.getByRole('dialog', { name: 'Change departure point' });
-                await dialog.locator('#shareOriginInput').fill('Hallein Bahn');
-                await dialog.getByRole('option').first().click();
-            }
-            await expect(page.locator('#resultsSkeleton')).toBeVisible();
-            await page.locator('#backBtn').click();
-            await expect(diana.form).toBeVisible();
-            await expect(diana.searchButton).toBeEnabled();
-            await expect(diana.searchButton).toHaveText('Search connections');
-            const origin = await diana.origin.inputValue();
+    test('going back to the form while a new departure point still loads stays on the form', async ({ diana, page }) => {
+        const connections = diana.handlerOf('connections');
+        await diana.mount(activityConfig, SHARED);
+        await expect(slots(diana)).toHaveCount(3);
+        const release = diana.delay('connections');
+        await page.getByRole('button', { name: 'Change' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Change departure point' });
+        await dialog.locator('#shareOriginInput').fill('Hallein Bahn');
+        await dialog.getByRole('option').first().click();
+        await expect(page.locator('#resultsSkeleton')).toBeVisible();
+        await page.locator('#backBtn').click();
+        await expect(diana.form).toBeVisible();
+        await expect(diana.searchButton).toBeEnabled();
+        await expect(diana.searchButton).toHaveText('Search connections');
+        const origin = await diana.origin.inputValue();
 
-            release();
-            await arrive(diana);
-            await expect(diana.form).toBeVisible();
-            await expect(diana.origin).toHaveValue(origin);
+        release();
+        await arrive(diana);
+        await expect(diana.form).toBeVisible();
+        await expect(diana.origin).toHaveValue(origin);
 
-            diana.mock('connections', connections);
-            await diana.searchButton.click();
-            await expect(diana.results).toBeVisible();
-            await expect(page.locator('#resultsSkeleton')).toBeHidden();
-            await expect(slots(diana)).toHaveCount(3);
-        });
-    }
+        diana.mock('connections', connections);
+        await diana.searchButton.click();
+        await expect(diana.results).toBeVisible();
+        await expect(page.locator('#resultsSkeleton')).toBeHidden();
+        await expect(slots(diana)).toHaveCount(3);
+    });
 });

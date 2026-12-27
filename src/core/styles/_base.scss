@@ -16,6 +16,23 @@
   /* Typography: the host page's font by default. A host (or the fontFamily option) can set
      --font-family; while it is unset, var() is invalid and font-family falls back to inheriting. */
   font-family: var(--font-family);
+
+  /* Text styles of the host page are inherited into the shadow root. The widget keeps its own;
+     only font, size and color follow the page. */
+  cursor: auto;
+  font-style: normal;
+  font-variant: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.5;
+  list-style-type: disc;
+  text-align: start;
+  text-indent: 0;
+  text-shadow: none;
+  text-transform: none;
+  white-space: normal;
+  word-break: normal;
+  word-spacing: normal;
 }
 
 .fatal-error-box,

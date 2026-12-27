@@ -1,8 +1,7 @@
 import { getWidgetHeaderHTML } from './partials/_widgetHeader';
 import { getMenuDropdownHTML } from './partials/_menuDropdown';
-import { firstNonBlank, resolveActivityName } from '../utils';
+import { escapeHtml, firstNonBlank, resolveActivityName } from '../utils';
 import { getDateFieldMode } from '../core/dateSelection';
-import { escapeHtml } from '../core/legInfo';
 
 /**
  * Generates the HTML for the form page.
@@ -44,7 +43,7 @@ export function getFormPageTemplateHTML(args) {
             <label id="originLabel" class="form-label-text" for="originInput">${t('origin')}</label>
             <div class="input-container">
               <svg class="input-icon origin-dot" id="originDot" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle class="origin-dot-fill" cx="12" cy="12" r="5" stroke="none"></circle></svg>
-              <input type="text" class="input-field" id="originInput" placeholder="${t('enterOrigin')}" value="${config.userStartLocationDefault || ''}" role="combobox" autocomplete="off" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" aria-describedby="originError">
+              <input type="text" class="input-field" id="originInput" placeholder="${t('enterOrigin')}" value="${escapeHtml(config.userStartLocationDefault || '')}" role="combobox" autocomplete="off" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" aria-describedby="originError">
               <button type="button" id="clearInputBtn" class="input-icon-btn" aria-label="${t('clearInput')}" hidden>
                 <svg width="18.75" height="18.75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
               </button>

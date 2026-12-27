@@ -72,7 +72,7 @@ export interface WidgetConfig {
     /** What the widget plans; defaults to 'activity'. See WidgetMode. */
     mode: WidgetMode;
 
-    /** Name of the activity. Optional: with no value the widget renders no title anywhere. */
+    /** Name of the activity. Required in activity mode: the API rejects a search without it. */
     activityName?: string | null;
     
     /** List of required configuration fields */

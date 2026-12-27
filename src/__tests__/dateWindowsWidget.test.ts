@@ -9,6 +9,7 @@ import { buildDateSlots } from '../core/dateWindows';
 import type { WidgetConfig, WidgetState } from '../types';
 
 const baseConfig: Partial<WidgetConfig> = {
+    activityName: 'Hike',
     activityStartLocation: '47.8,13.0',
     activityStartLocationType: 'coordinates',
     activityEndLocation: '47.8,13.0',

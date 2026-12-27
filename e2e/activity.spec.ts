@@ -1,4 +1,5 @@
-import { activityConfig, TODAY, TOMORROW } from './support/fixtures';
+import type { Connection } from '../src/types/api';
+import { activityConfig, connectionsResponse, TODAY, TOMORROW, trip } from './support/fixtures';
 import { expect, test } from './support/widget';
 
 test.describe('activity mode', () => {
@@ -136,6 +137,30 @@ test.describe('activity mode', () => {
         await expect(page.locator('#topSlider button[data-index]')).toHaveCount(6);
         expect(diana.lastRequest('connections').searchParams.get('to_connections_before')).toBe(`${TODAY}T06:10:00Z`);
         await expect(page.locator('#topSlider .active-time')).toHaveCount(1);
+    });
+
+    test('earlier and later trips continue from the timed trips, not from a walk that is always possible', async ({ diana, page }) => {
+        // The API places the walk anywhere; the widget shows it as arriving at the latest start (11:00).
+        const walk = (): Connection => {
+            const { connection_elements: legs, ...connection } = trip({ id: 9, start: `${TODAY}T05:00:00Z`, from: 'Salzburg Hauptbahnhof', to: 'Untersberg Valley Station' });
+            return { ...connection, connection_anytime: true, connection_transfers: 0, connection_elements: [{ ...legs![0], duration: 60 }] };
+        };
+        const original = diana.handlerOf('connections');
+        diana.mock('connections', (request, url, route) => {
+            const body = connectionsResponse(TODAY);
+            body.connections.to_activity.unshift(walk());
+            if (!url.searchParams.has('to_connections_before')) return { body };
+            const early = trip({ id: 7, start: `${TODAY}T04:10:00Z`, from: 'Salzburg Hauptbahnhof', to: 'Untersberg Valley Station' });
+            body.connections.to_activity = [walk(), early];
+            return url.searchParams.get('to_connections_before') === `${TODAY}T06:10:00Z` ? { body } : original(request, url, route);
+        });
+        await diana.mount(activityConfig);
+        await diana.search();
+        await expect(page.locator('#topSlider button[data-index]')).toHaveCount(4);
+        await page.getByRole('button', { name: 'Load earlier' }).click();
+        await expect(page.locator('#topSlider button[data-index]')).toHaveCount(5);
+        expect(diana.lastRequest('connections').searchParams.get('to_connections_before')).toBe(`${TODAY}T06:10:00Z`);
+        await expect(page.locator('#topSlider button[data-index]', { hasText: '10:00 - 11:00' })).toHaveCount(1);
     });
 
     test('a day beyond the strip is picked in the calendar', async ({ diana, page }) => {

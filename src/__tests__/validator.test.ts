@@ -10,6 +10,7 @@ import type { WidgetConfig } from '../types';
 function hostConfig(overrides: Partial<WidgetConfig> = {}): WidgetConfig {
     return {
         ...DEFAULT_CONFIG,
+        activityName: 'Ice Cave Hike',
         activityStartLocation: '47.7262, 13.0421',
         activityStartLocationType: 'coordinates',
         activityEndLocation: '47.7048, 13.0387',
@@ -64,6 +65,16 @@ describe('overrideUserStartLocation with coordinates', () => {
     it('reports a value that is not a string', () => {
         const { errors } = withOrigin([47.7262, 13.0421] as unknown as string);
         expect(errors).toEqual([expect.stringContaining('Must be a string or null')]);
+    });
+});
+
+describe('activityName', () => {
+    it.each([undefined, null, '', '   '])('is reported when it is %j', (activityName) => {
+        expect(validateConfig(hostConfig({activityName})).errors).toEqual(['Missing required configuration: activityName']);
+    });
+
+    it('is not needed in journey mode', () => {
+        expect(validateConfig(hostConfig({activityName: undefined, mode: 'journey'})).errors).toEqual([]);
     });
 });
 

@@ -90,6 +90,7 @@ export function isCoordinateLocationType(value: unknown): value is CoordinateLoc
  * Required configuration fields
  */
 export const REQUIRED_CONFIG_FIELDS = [
+    'activityName',
     'activityStartLocation',
     'activityStartLocationType',
     'activityEndLocation',
@@ -198,6 +199,7 @@ export const DEFAULT_STATE: WidgetState = {
     currentContentKey: null,
     activity: null,
     shareContext: null,
+    sharedJourney: null,
     useFlex: false,
     hasMoreBeforeToActivity: null,
     hasMoreAfterToActivity: null,

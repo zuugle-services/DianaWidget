@@ -3,7 +3,7 @@
  */
 
 import type { DateTime } from 'luxon';
-import type { ActivityObject, Connection, Suggestion } from './api';
+import type { ActivityObject, Connection, SharedJourneyBlock, Suggestion } from './api';
 
 /**
  * Activity times state
@@ -103,6 +103,9 @@ export interface WidgetState {
 
     /** Share context when in share mode; null when not viewing a shared journey */
     shareContext: ShareContext | null;
+
+    /** What the last search said about the shared connections; null outside share mode */
+    sharedJourney: SharedJourneyBlock | null;
 
     /**
      * Whether on-demand transit (Bedarfsverkehr) is included in the search.

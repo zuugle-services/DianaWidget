@@ -4,8 +4,8 @@
  */
 import { DateTime } from 'luxon';
 
+import { escapeHtml } from '../utils';
 import {
-    escapeHtml,
     formatUrlLabel,
     getAlertSeverity,
     getBookingStatus,

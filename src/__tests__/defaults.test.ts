@@ -10,7 +10,7 @@ describe('DEFAULT_CONFIG', () => {
         expect('activityName' in DEFAULT_CONFIG).toBe(false);
     });
 
-    it('does not require an activity name', () => {
-        expect(REQUIRED_CONFIG_FIELDS).not.toContain('activityName');
+    it('requires an activity name, as the API does', () => {
+        expect(REQUIRED_CONFIG_FIELDS).toContain('activityName');
     });
 });
