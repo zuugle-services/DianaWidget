@@ -3801,7 +3801,6 @@ export default class DianaWidget {
      * @param {boolean} isShareError If true, there is a reload page button.
      */
     _showFatalError(title, message, type = 'error', isShareError = false) {
-        if (this.destroyed) return;
         if (!this.shadowRoot) {
             console.error("Cannot show fatal error because shadowRoot is not available.");
             if (this.container) {
@@ -3809,6 +3808,8 @@ export default class DianaWidget {
             }
             return;
         }
+
+        if (this.destroyed) return;
 
         // Always clear shadow root and set up container + styles for a fatal error
         this.shadowRoot.innerHTML = '';
