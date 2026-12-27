@@ -50,7 +50,7 @@ Designed for integration in web applications requiring activity transit planning
 **Technical Highlights**
 
 * Written in TypeScript with full type definitions
-* CSS Modules with PostCSS processing
+* SCSS processed by PostCSS, injected into the Shadow DOM
 * Webpack-based build pipeline
 * Accessibility-first implementation
 * Configuration validation system
@@ -60,7 +60,7 @@ Designed for integration in web applications requiring activity transit planning
 ## Installation
 
 ```
-git clone [https://github.com/zuugle-services/DianaWidget.git](https://github.com/zuugle-services/DianaWidget.git)
+git clone https://github.com/zuugle-services/DianaWidget.git
 cd DianaWidget
 npm ci
 ```
@@ -179,7 +179,7 @@ npm test          # Run unit tests
 npm run test:e2e  # Browser tests of the production bundle (build first; see e2e/README.md)
 npm run lint      # Run ESLint
 npm run typecheck # TypeScript type check
-npm run check     # Everything CI runs: lint, types, tests, production build
+npm run check     # Lint, types, unit tests, production build (CI also runs the browser tests)
 ```
 
 ### Key Development Patterns
@@ -329,7 +329,8 @@ This method simulates a real-world integration where an access token is securely
 **Prerequisites:**
 
 * PHP installed on your system.
-* Your `CLIENT_ID` and `CLIENT_SECRET` added to `client_id_secret.php`.
+* Your `CLIENT_ID` and `CLIENT_SECRET` added to `client_id_secret.php`, together with `const dev_mode = false;`.
+* The widget built once with `npm run build` (the demo page loads it from `dist/`).
 
 **Steps:**
 
@@ -340,9 +341,9 @@ php -S localhost:8000
 2. Open your browser and navigate to `http://localhost:8000`.
 The `index.php` script will automatically fetch a valid `apiToken` and inject it into the demo page.
 
-### 2. Using the Webpack Dev Server (for UI development)
+### 2. Rebuilding on every change (for UI development)
 
-This method is ideal for making changes to the widget's UI or styles, as it provides hot-reloading.
+This method is ideal for making changes to the widget's UI or styles: the bundle in `dist/` is rebuilt whenever a source file changes.
 
 **Steps:**
 
@@ -350,7 +351,7 @@ This method is ideal for making changes to the widget's UI or styles, as it prov
 ```sh
 npm run dev
 ```
-2. Webpack will start a server, typically at `http://localhost:8080`. Open `index-demo.html` from the server's context.
+2. Serve the project folder with a web server of your choice (for example `php -S localhost:8000`), open `index-demo.html` and reload after a change.
 3. **Note:** For the widget to make successful API calls in this mode, you must manually edit `index-demo.html`. Replace the placeholder `apiToken` values in the `dianaConfigs` object with a valid, pre-generated access token.
 
 ## Configuration
@@ -359,7 +360,7 @@ The widget is configured via a JavaScript object, typically `window.dianaActivit
 
 **Required Fields**
 
-These fields must be provided in the configuration object for the widget to initialize correctly.
+These fields must be provided in the configuration object for the widget to initialize correctly. `apiToken` is required as well; it is described with the other parameters below.
 
 | Option                      | Type          | Description                                                                                                                   | Example                                   |
 |:----------------------------|:--------------|:------------------------------------------------------------------------------------------------------------------------------|:------------------------------------------|
@@ -815,7 +816,7 @@ Here is a list of the available variables you can override:
     /* Base Colors */
     --primary-color: #4285f4;   /* Main interactive elements, highlights */
     --secondary-color: #ccc;    /* Borders, disabled states */
-    --warning-color: #ffd38c;   /* Warning backgrounds (e.g., duration warning) */
+    --warning-color: #e5a83a;   /* Warning backgrounds (e.g., duration warning) */
     --error-color: #dc3545;     /* Error messages */
     --success-color: #28a745;   /* Success indicators (if needed) */
 
@@ -827,7 +828,7 @@ Here is a list of the available variables you can override:
     --bg-secondary: #fafafa;    /* Secondary background (results page) */
     --bg-tertiary: #f5f5f5;     /* Disabled input background */
     --bg-hover: #f0f0f0;        /* Hover states for suggestions, buttons */
-    --bg-info: #dee4f3;         /* Background for the activity time box */
+    --bg-info: color-mix(in srgb, var(--primary-color), white 80%); /* Background for the activity time box */
     --bg-transparent: rgba(128,128,128,0.05); /* Transparent background utility */
 
     /* Text Colors */
@@ -911,7 +912,7 @@ You can even set more complex styles to the outermost container, e.g.:
 ├── dist/                   # Built assets
 ├── src/
 │   ├── core/
-│   │   ├── widget.ts           # Main widget class (~2900 lines)
+│   │   ├── widget.ts           # Main widget class
 │   │   ├── StateManager.ts     # State management
 │   │   ├── EventManager.ts     # Event handling
 │   │   ├── Validator.ts        # Configuration validation
@@ -948,13 +949,12 @@ You can even set more complex styles to the outermost container, e.g.:
    * Configuration validation (via `Validator.ts`)
    * DOM injection & manipulation
    * API communication (via `ApiService.ts`)
-   * State management (via `StateManager.ts`)
-   * Event handling (via `EventManager.ts`)
+   * State and event handling
    * Connection rendering (via `ConnectionRenderer.ts`)
    * Time conversions and calculations (using Luxon)
 
 2.  **Styling System**
-   * CSS Modules with hashed class names (via `css-loader`)
+   * SCSS compiled to one stylesheet that is injected into the Shadow DOM
    * PostCSS pipeline with:
       * Nesting rules (`postcss-nesting`)
       * Minification (`cssnano`)
@@ -963,7 +963,7 @@ You can even set more complex styles to the outermost container, e.g.:
    * Webpack 5 bundling TypeScript and injecting CSS
    * TypeScript compilation via `ts-loader`
    * UMD output for compatibility
-   * Development server with hot module replacement
+   * Watch mode that rebuilds on every change (`npm run dev`)
 
 ## TypeScript Types
 
@@ -1122,7 +1122,7 @@ Configuration:
 
 ### Continuous integration
 
-* `ci.yml` (every pull request and push to `main`): lint, type check, tests, production build, bundle size.
+* `ci.yml` (every pull request and push to `main`): lint, type check, tests, production build, bundle size, and the browser tests in Chromium, Firefox and WebKit.
 * `pr-guards.yml`: conventional pull request title; `scripts/repo-guards.mjs` rejects credential files
   (`.env`, `client_id_secret.php`), hand-edited versions/changelog, and changes to CI/release configuration
   without the `allow-protected` label.
