@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.18.0](https://github.com/zuugle-services/DianaWidget/compare/v1.17.1...v1.18.0) (2026-12-27)
+
+
+### Features
+
+* destroy() removes a widget, misspelled options are reported, one widget per share link ([#152](https://github.com/zuugle-services/DianaWidget/issues/152)) ([d4400b9](https://github.com/zuugle-services/DianaWidget/commit/d4400b9aa7aefb9fc54af0d6cd38b2458f84727b))
+
+
+### Bug Fixes
+
+* clearer messages when a search fails, share links that open as they were shared ([#151](https://github.com/zuugle-services/DianaWidget/issues/151)) ([35e772d](https://github.com/zuugle-services/DianaWidget/commit/35e772df5d3bd71bca449c017d1c0774f28b003b))
+
+
+### Documentation
+
+* development setup, styling and architecture as they are today ([#165](https://github.com/zuugle-services/DianaWidget/issues/165)) ([84ad904](https://github.com/zuugle-services/DianaWidget/commit/84ad9040a3367e319600afb06f55eba1640e5483))
+* working Content-Security-Policy headers, API response types that match the API ([#153](https://github.com/zuugle-services/DianaWidget/issues/153)) ([43e069a](https://github.com/zuugle-services/DianaWidget/commit/43e069a42d32bf877bcb1f18db69729111ed2871))
+
 ## [1.17.1](https://github.com/zuugle-services/DianaWidget/compare/v1.17.0...v1.17.1) (2026-12-26)
 
 
